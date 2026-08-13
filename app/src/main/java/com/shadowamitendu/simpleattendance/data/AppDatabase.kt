@@ -1,19 +1,34 @@
-// AppDatabase.kt
 package com.shadowamitendu.simpleattendance.data
 
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+
+class Converters {
+    @TypeConverter
+    fun fromStatus(status: AttendanceStatus): String {
+        return status.name
+    }
+
+    @TypeConverter
+    fun toStatus(status: String): AttendanceStatus {
+        return AttendanceStatus.valueOf(status)
+    }
+}
 
 @Database(
-    entities = [StudentEntity::class],
-    version = 1,
+    entities = [StudentEntity::class, SubjectEntity::class],
+    version = 4,
     exportSchema = false
 )
+@TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun studentDao(): StudentDao
+    abstract fun subjectDao(): SubjectDao
 
     companion object {
         @Volatile

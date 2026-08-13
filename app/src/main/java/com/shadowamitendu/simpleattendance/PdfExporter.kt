@@ -20,7 +20,11 @@ class PdfExporter {
         activity: Activity,
         students: List<StudentEntity>,
         uri: Uri,
-        date: String
+        date: String,
+        subject: String = "",
+        primaryColor: Int = "#2E7D32".toColorInt(),
+        secondaryColor: Int = "#4CAF50".toColorInt(),
+        errorColor: Int = "#C62828".toColorInt()
     ) {
         val outputStream = activity.contentResolver.openOutputStream(uri)
             ?: throw Exception("Unable to open file for writing")
@@ -30,9 +34,7 @@ class PdfExporter {
         val pageHeight = 842  // A4 height
         var pageNumber = 1
 
-        // Modern color scheme
-        val primaryColor = "#2E7D32".toColorInt() // Green
-        val accentColor = "#4CAF50".toColorInt()  // Light green
+        // Use passed colors or modern defaults
         val textDark = "#212121".toColorInt()     // Dark gray
         val textLight = "#757575".toColorInt()    // Light gray
         val backgroundColor = "#F8F9FA".toColorInt() // Light background
@@ -68,14 +70,21 @@ class PdfExporter {
 
         val paintPresent = Paint().apply {
             textSize = 11f
-            color = "#2E7D32".toColorInt()
+            color = primaryColor
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
 
         val paintAbsent = Paint().apply {
             textSize = 11f
-            color = "#C62828".toColorInt()
+            color = errorColor
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            isAntiAlias = true
+        }
+
+        val paintLeft = Paint().apply {
+            textSize = 11f
+            color = textLight
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
@@ -93,27 +102,44 @@ class PdfExporter {
             isAntiAlias = true
         }
 
-        fun drawPageHeader(canvas: Canvas, pageNum: Int) {
+        fun drawPageHeader(canvas: Canvas, pageNum: Int): Int {
             var y = 40
 
-            // Title (no background box)
-            canvas.drawText("ATTENDANCE REPORT", 50f, y + 20f, paintTitle)
-            y += 35
+            // Title - Aligned with the content boxes (30f)
+            canvas.drawText("ATTENDANCE REPORT", 30f, y + 20f, paintTitle)
+            y += 45
 
-            // Date and generation info
-            canvas.drawText("Date: $date", 50f, y + 10f, paintSubtitle)
-            val currentTime =
-                SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault()).format(Date())
-            canvas.drawText("Generated: $currentTime", 50f, y + 25f, paintSubtitle)
-
-            y = 120
-
-            // Statistics section (only on first page)
+            // Date and generation info - Only on first page, single line
             if (pageNum == 1) {
-                val presentCount = students.count { it.isPresent }
-                val absentCount = students.size - presentCount
+                val dateText = "Date: $date"
+                canvas.drawText(dateText, 30f, y + 10f, paintSubtitle)
+
+                val currentTime =
+                    SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault()).format(Date())
+                val genText = "Generated: $currentTime"
+                val genTextWidth = paintSubtitle.measureText(genText)
+                canvas.drawText(genText, pageWidth - 30f - genTextWidth, y + 10f, paintSubtitle)
+
+                y += 25 // Spacing after date/time line
+
+                if (subject.isNotBlank()) {
+                    val subjectText = "Subject: $subject"
+                    canvas.drawText(subjectText, 30f, y + 10f, paintSubtitle)
+                    y += 25 // Additional spacing if subject exists
+                }
+
+                // Ensure enough space for the summary box
+                if (y < 130) y = 130
+
+                val presentCount =
+                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT }
+                val absentCount =
+                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT }
+                val leftCount =
+                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT }
+                val totalStudents = students.size
                 val attendanceRate =
-                    if (students.isNotEmpty()) (presentCount * 100f / students.size) else 0f
+                    if (totalStudents > 0) (presentCount * 100f / totalStudents) else 0f
 
                 val statsRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 60f)
                 val statsPaint = Paint().apply {
@@ -123,7 +149,7 @@ class PdfExporter {
                 canvas.drawRoundRect(statsRect, 8f, 8f, statsPaint)
 
                 val borderPaint = Paint().apply {
-                    color = accentColor
+                    color = secondaryColor
                     style = Paint.Style.STROKE
                     strokeWidth = 2f
                 }
@@ -139,35 +165,39 @@ class PdfExporter {
 
                 val statsPaintGreen = Paint().apply {
                     textSize = 11f
-                    color = "#2E7D32".toColorInt()
+                    color = primaryColor
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
                     isAntiAlias = true
                 }
 
                 val statsPaintRed = Paint().apply {
                     textSize = 11f
-                    color = "#C62828".toColorInt()
+                    color = errorColor
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
                     isAntiAlias = true
                 }
 
-                canvas.drawText("Total Students: ${students.size}", 50f, y + 40f, paintStats)
-                canvas.drawText("Present: $presentCount", 160f, y + 40f, statsPaintGreen)
-                canvas.drawText("Absent: $absentCount", 250f, y + 40f, statsPaintRed)
+                canvas.drawText("Total: $totalStudents", 50f, y + 40f, paintStats)
+                canvas.drawText("Present: $presentCount", 130f, y + 40f, statsPaintGreen)
+                canvas.drawText("Absent: $absentCount", 220f, y + 40f, statsPaintRed)
+                canvas.drawText("Left: $leftCount", 310f, y + 40f, paintStats)
                 canvas.drawText(
-                    "Attendance Rate: ${String.format("%.1f", attendanceRate)}%",
-                    330f,
+                    "Rate: ${String.format("%.1f", attendanceRate)}%",
+                    380f,
                     y + 40f,
                     paintStats
                 )
 
                 y += 80
+            } else {
+                y = 90 // Start higher on subsequent pages
             }
 
             // Table header with lighter background
             val tableHeaderRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 30f)
             val tableHeaderPaint = Paint().apply {
-                color = "#E8F5E8".toColorInt() // Light green background
+                color = secondaryColor
+                alpha = 40
                 style = Paint.Style.FILL
             }
             canvas.drawRoundRect(tableHeaderRect, 4f, 4f, tableHeaderPaint)
@@ -190,6 +220,8 @@ class PdfExporter {
             canvas.drawText("Roll No.", 90f, y + 20f, headerTextPaint)
             canvas.drawText("Student Name", 180f, y + 20f, headerTextPaint)
             canvas.drawText("Status", 480f, y + 20f, headerTextPaint)
+
+            return y + 40 // Return where rows should start
         }
 
         // Start first page
@@ -197,9 +229,7 @@ class PdfExporter {
         var page = pdfDocument.startPage(pageInfo)
         var canvas = page.canvas
 
-        drawPageHeader(canvas, pageNumber)
-        var y =
-            if (pageNumber == 1) 240 else 190 // Added extra space for first page, adjusted for subsequent pages
+        var y = drawPageHeader(canvas, pageNumber)
         var serialNumber = 1
 
         for (student in students) {
@@ -214,8 +244,7 @@ class PdfExporter {
                 pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
                 page = pdfDocument.startPage(pageInfo)
                 canvas = page.canvas
-                drawPageHeader(canvas, pageNumber)
-                y = 190
+                y = drawPageHeader(canvas, pageNumber)
             }
 
             // Alternating row colors
@@ -248,13 +277,25 @@ class PdfExporter {
             canvas.drawText(displayName, 180f, y + 8f, paintText)
 
             // Status with different colors and dot indicator
-            val status = if (student.isPresent) "Present" else "Absent"
-            val statusPaint = if (student.isPresent) paintPresent else paintAbsent
+            val status = when (student.status) {
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> "Present"
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> "Absent"
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> "Left"
+            }
+            val statusPaint = when (student.status) {
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> paintPresent
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> paintAbsent
+                com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> paintLeft
+            }
             canvas.drawText(status, 480f, y + 8f, statusPaint)
 
             // Status indicator dot
             val dotPaint = Paint().apply {
-                color = if (student.isPresent) "#4CAF50".toColorInt() else "#F44336".toColorInt()
+                color = when (student.status) {
+                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> primaryColor
+                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> errorColor
+                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> textLight
+                }
                 style = Paint.Style.FILL
                 isAntiAlias = true
             }
