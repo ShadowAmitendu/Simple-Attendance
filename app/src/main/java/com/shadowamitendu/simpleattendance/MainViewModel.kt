@@ -11,10 +11,6 @@ import com.shadowamitendu.simpleattendance.data.AttendanceStatus
 import com.shadowamitendu.simpleattendance.data.StudentEntity
 import com.shadowamitendu.simpleattendance.data.StudentRepository
 import com.shadowamitendu.simpleattendance.data.SubjectEntity
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +22,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -80,6 +80,9 @@ class MainViewModel(private val repository: StudentRepository) : ViewModel() {
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate = _isCheckingUpdate.asStateFlow()
 
+    private val _showOnboarding = MutableStateFlow(false)
+    val showOnboarding = _showOnboarding.asStateFlow()
+
     // Settings
     private val _showProfilePictures = MutableStateFlow(true)
     val showProfilePictures = _showProfilePictures.asStateFlow()
@@ -93,6 +96,7 @@ class MainViewModel(private val repository: StudentRepository) : ViewModel() {
     fun toggleProfilePictures() { _showProfilePictures.value = !_showProfilePictures.value }
     fun toggleClearSelection() { _clearSelectionAfterAction.value = !_clearSelectionAfterAction.value }
     fun toggleForceDarkMode() { _forceDarkMode.value = !_forceDarkMode.value }
+    fun dismissOnboarding() { _showOnboarding.value = false }
 
     val subjects: StateFlow<List<String>> = repository.getAllSubjects()
         .map { list -> list.map { it.name } }
@@ -106,8 +110,14 @@ class MainViewModel(private val repository: StudentRepository) : ViewModel() {
 
     fun loadStudents() {
         viewModelScope.launch {
-            _students.value = repository.getAllStudents()
+            val list = repository.getAllStudents()
+            _students.value = list
             _isLoaded.value = true
+            
+            // Show onboarding if no students exist (first time)
+            if (list.isEmpty()) {
+                _showOnboarding.value = true
+            }
         }
     }
 

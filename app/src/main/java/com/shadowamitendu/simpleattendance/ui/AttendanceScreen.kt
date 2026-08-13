@@ -35,16 +35,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,8 +61,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,6 +100,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -128,6 +134,7 @@ fun AttendanceScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val subjects by viewModel.subjects.collectAsState()
     val showProfilePictures by viewModel.showProfilePictures.collectAsState()
+    val showOnboarding by viewModel.showOnboarding.collectAsState()
 
     val fullDateFormat = remember { SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault()) }
     val fileDateFormat = remember { SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()) }
@@ -137,6 +144,7 @@ fun AttendanceScreen(
     var editingStudent by remember { mutableStateOf<StudentEntity?>(null) }
 
     var isSearchActive by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val focusRequester = remember { FocusRequester() }
@@ -170,211 +178,262 @@ fun AttendanceScreen(
         }
     }
 
-
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            if (isSelectionMode) {
-                TopAppBar(
-                    title = { Text("${selectedRolls.size} selected") },
-                    navigationIcon = {
-                        IconButton(onClick = { viewModel.clearSelection() }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear Selection")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.markSelectedAsPresent { _, _ -> } }) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Mark as Present"
-                            )
-                        }
-                        IconButton(onClick = { viewModel.markSelectedAsLeft { _, _ -> } }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Mark as Left"
-                            )
-                        }
-                        IconButton(onClick = { viewModel.deleteSelected { _, _ -> } }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                )
-            } else if (isSearchActive) {
-                TopAppBar(
-                    title = {
-                        TextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.onSearchQueryChanged(it) },
-                            placeholder = { Text("Search students...") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester),
-                            singleLine = true,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                disabledContainerColor = Color.Transparent,
-                                cursorColor = MaterialTheme.colorScheme.primary,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            isSearchActive = false
-                            viewModel.onSearchQueryChanged("")
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close Search")
-                        }
-                    }
-                )
-            } else {
-                TopAppBar(
-                    title = {
-                        Column(modifier = Modifier.clickable { onShowDatePicker() }) {
-                            Text("Attendance", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = fullDateFormat.format(selectedDate),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        IconButton(onClick = { isSearchActive = true }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
-                        }
-                        IconButton(onClick = onShowDatePicker) {
-                            Icon(Icons.Default.DateRange, contentDescription = "Select Date")
-                        }
-                        if (students.isNotEmpty() || searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { showExportSheet = true }) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF")
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Reset Attendance?") },
+            text = { Text("This will mark all students as Absent.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetConfirm = false
+                    viewModel.resetAttendance { success, message ->
+                        if (success) {
+                            scope.launch {
+                                val result = snackbarHostState.showSnackbar(
+                                    message = "Attendance Reset",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    viewModel.undoReset()
+                                }
                             }
                         }
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings")
-                        }
                     }
-                )
+                }) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") }
             }
-        }
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = { viewModel.loadStudents() },
-            modifier = Modifier.padding(padding)
-        ) {
-            if (students.isNotEmpty() || searchQuery.isNotEmpty()) {
-                val allStudents by viewModel.students.collectAsState()
-                val presentCount = allStudents.count { it.status == AttendanceStatus.PRESENT }
-                val absentCount = allStudents.count { it.status == AttendanceStatus.ABSENT }
-                val leftCount = allStudents.count { it.status == AttendanceStatus.LEFT }
+        )
+    }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    item {
-                        // Summary Card
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (isSelectionMode) {
+                    TopAppBar(
+                        title = { Text("${selectedRolls.size} selected") },
+                        navigationIcon = {
+                            IconButton(onClick = { viewModel.clearSelection() }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear Selection")
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { viewModel.markSelectedAsPresent { _, _ -> } }) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = "Mark as Present"
+                                )
+                            }
+                            IconButton(onClick = { viewModel.markSelectedAsLeft { _, _ -> } }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = "Mark as Left"
+                                )
+                            }
+                            IconButton(onClick = { viewModel.deleteSelected { _, _ -> } }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    )
+                } else if (isSearchActive) {
+                    TopAppBar(
+                        title = {
+                            TextField(
+                                value = searchQuery,
+                                onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                placeholder = { Text("Search students...") },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                StatItem(
-                                    "Total",
-                                    allStudents.size.toString(),
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                StatItem(
-                                    "Present",
-                                    presentCount.toString(),
-                                    MaterialTheme.colorScheme.primary
-                                )
-                                StatItem(
-                                    "Absent",
-                                    absentCount.toString(),
-                                    MaterialTheme.colorScheme.error
-                                )
-                                StatItem(
-                                    "Left",
-                                    leftCount.toString(),
-                                    MaterialTheme.colorScheme.outline
-                                )
+                                    .focusRequester(focusRequester),
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Clear")
+                                        }
+                                    }
+                                },
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
+                            )
+                        },
+                        navigationIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.padding(start = 16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                isSearchActive = false
+                                viewModel.onSearchQueryChanged("")
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Close Search")
                             }
                         }
-                    }
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            Column(modifier = Modifier.clickable { onShowDatePicker() }) {
+                                Text("Attendance", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = fullDateFormat.format(selectedDate),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        scrollBehavior = scrollBehavior,
+                        actions = {
+                            IconButton(onClick = { isSearchActive = true }) {
+                                Icon(Icons.Default.Search, contentDescription = "Search")
+                            }
+                            IconButton(onClick = onShowDatePicker) {
+                                Icon(Icons.Default.DateRange, contentDescription = "Select Date")
+                            }
+                            if (students.isNotEmpty() || searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { showExportSheet = true }) {
+                                    Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF")
+                                }
+                            }
+                            IconButton(onClick = onNavigateToSettings) {
+                                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                            }
+                        }
+                    )
+                }
+            }
+        ) { padding ->
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { showResetConfirm = true },
+                modifier = Modifier.padding(padding)
+            ) {
+                if (students.isNotEmpty() || searchQuery.isNotEmpty()) {
+                    val allStudents by viewModel.students.collectAsState()
+                    val presentCount = allStudents.count { it.status == AttendanceStatus.PRESENT }
+                    val absentCount = allStudents.count { it.status == AttendanceStatus.ABSENT }
+                    val leftCount = allStudents.count { it.status == AttendanceStatus.LEFT }
 
-                    itemsIndexed(students, key = { _, s -> s.roll }) { index, student ->
-                        val shape = when {
-                            students.size == 1 -> RoundedCornerShape(24.dp)
-                            index == 0 -> RoundedCornerShape(
-                                topStart = 24.dp,
-                                topEnd = 24.dp,
-                                bottomStart = 4.dp,
-                                bottomEnd = 4.dp
-                            )
-
-                            index == students.lastIndex -> RoundedCornerShape(
-                                topStart = 4.dp,
-                                topEnd = 4.dp,
-                                bottomStart = 24.dp,
-                                bottomEnd = 24.dp
-                            )
-
-                            else -> RoundedCornerShape(4.dp)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        item {
+                            // Summary Card
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    StatItem(
+                                        "Total",
+                                        allStudents.size.toString(),
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    StatItem(
+                                        "Present",
+                                        presentCount.toString(),
+                                        MaterialTheme.colorScheme.primary
+                                    )
+                                    StatItem(
+                                        "Absent",
+                                        absentCount.toString(),
+                                        MaterialTheme.colorScheme.error
+                                    )
+                                    StatItem(
+                                        "Left",
+                                        leftCount.toString(),
+                                        MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
                         }
 
-                        SwipeToRevealStudentItem(
-                            student = student,
-                            query = searchQuery,
-                            isSelected = student.roll in selectedRolls,
-                            isSelectionMode = isSelectionMode,
-                            shape = shape,
-                            onToggleAttendance = { viewModel.toggleAttendance(student) },
-                            onToggleSelection = { viewModel.toggleSelection(student.roll) },
-                            onSwipeRight = {
-                                viewModel.toggleAttendance(student)
-                            },
-                            onMarkLeft = {
-                                viewModel.setStatus(
-                                    student,
-                                    AttendanceStatus.LEFT
+                        itemsIndexed(students, key = { _, s -> s.roll }) { index, student ->
+                            val shape = when {
+                                students.size == 1 -> RoundedCornerShape(24.dp)
+                                index == 0 -> RoundedCornerShape(
+                                    topStart = 24.dp,
+                                    topEnd = 24.dp,
+                                    bottomStart = 4.dp,
+                                    bottomEnd = 4.dp
                                 )
-                            },
-                            onDelete = { viewModel.deleteStudent(student) },
-                            onEditDetails = {
-                                editingStudent = student
-                                showBottomSheet = true
-                            },
-                            showProfilePictures = showProfilePictures
-                        )
+
+                                index == students.lastIndex -> RoundedCornerShape(
+                                    topStart = 4.dp,
+                                    topEnd = 4.dp,
+                                    bottomStart = 24.dp,
+                                    bottomEnd = 24.dp
+                                )
+
+                                else -> RoundedCornerShape(4.dp)
+                            }
+
+                            SwipeToRevealStudentItem(
+                                student = student,
+                                query = searchQuery,
+                                isSelected = student.roll in selectedRolls,
+                                isSelectionMode = isSelectionMode,
+                                shape = shape,
+                                onToggleAttendance = { viewModel.toggleAttendance(student) },
+                                onToggleSelection = { viewModel.toggleSelection(student.roll) },
+                                onSwipeRight = {
+                                    viewModel.toggleAttendance(student)
+                                },
+                                onMarkLeft = {
+                                    viewModel.setStatus(
+                                        student,
+                                        AttendanceStatus.LEFT
+                                    )
+                                },
+                                onDelete = { viewModel.deleteStudent(student) },
+                                onEditDetails = {
+                                    editingStudent = student
+                                    showBottomSheet = true
+                                },
+                                showProfilePictures = showProfilePictures
+                            )
+                        }
                     }
+                } else {
+                    EmptyState(onImportClick)
                 }
-            } else {
-                EmptyState(onImportClick)
             }
+        }
+
+        // Onboarding Overlay
+        if (showOnboarding) {
+            OnboardingOverlay(onDismiss = { viewModel.dismissOnboarding() })
         }
     }
 
@@ -557,6 +616,149 @@ fun StudentBottomSheetContent(
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
+
+@Composable
+fun OnboardingOverlay(onDismiss: () -> Unit) {
+    var step by remember { mutableStateOf(0) }
+    val steps = listOf(
+        OnboardingStep(
+            title = "Welcome to Simple Attendance!",
+            description = "Let's quickly show you how to use the app.",
+            icon = Icons.Default.Info
+        ),
+        OnboardingStep(
+            title = "Import Your Data",
+            description = "Click the 'Import CSV' button below to quickly load your student list from a spreadsheet.",
+            icon = Icons.Default.Add
+        ),
+        OnboardingStep(
+            title = "Mark Attendance",
+            description = "Tap a student to mark them Present. Swipe Right to toggle status, or Swipe Left for more options like 'Mark as Left'.",
+            icon = Icons.Default.Check
+        ),
+        OnboardingStep(
+            title = "Select Date",
+            description = "Tap the date in the top bar to change the attendance day.",
+            icon = Icons.Default.DateRange
+        ),
+        OnboardingStep(
+            title = "Export Reports",
+            description = "Once done, tap the PDF icon to generate a professional attendance report for your records.",
+            icon = Icons.Default.PictureAsPdf
+        ),
+        OnboardingStep(
+            title = "App Settings",
+            description = "Access subjects, dark mode, and data management from the Settings icon.",
+            icon = Icons.Default.Settings
+        )
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color.Black.copy(alpha = 0.7f)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    val currentStep = steps[step]
+                    
+                    Icon(
+                        imageVector = currentStep.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    
+                    Spacer(modifier = Modifier.height(24.dp))
+                    
+                    Text(
+                        text = currentStep.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    Text(
+                        text = currentStep.description,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    
+                    Spacer(modifier = Modifier.height(32.dp))
+                    
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = onDismiss) {
+                            Text("Skip")
+                        }
+                        
+                        Row {
+                            if (step > 0) {
+                                TextButton(onClick = { step-- }) {
+                                    Text("Back")
+                                }
+                            }
+                            
+                            Button(
+                                onClick = {
+                                    if (step < steps.size - 1) step++ else onDismiss()
+                                }
+                            ) {
+                                Text(if (step < steps.size - 1) "Next" else "Get Started")
+                            }
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    // Progress dots
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        steps.forEachIndexed { index, _ ->
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (index == step) MaterialTheme.colorScheme.primary 
+                                        else MaterialTheme.colorScheme.outlineVariant
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class OnboardingStep(
+    val title: String,
+    val description: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
 
 @Composable
 fun HighlightedText(text: String, query: String, style: TextStyle, highlightStyle: SpanStyle) {
