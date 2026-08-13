@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
@@ -168,7 +169,7 @@ fun SettingsScreen(
             SettingsToggleItem(
                 title = "Always Dark Mode",
                 subtitle = "Force dark theme regardless of system settings",
-                icon = Icons.Default.DarkMode,
+                icon = Icons.Default.BrightnessMedium,
                 checked = viewModel.forceDarkMode.collectAsState().value,
                 onCheckedChange = { viewModel.toggleForceDarkMode() }
             )

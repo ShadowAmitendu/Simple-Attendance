@@ -24,6 +24,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,20 @@ fun ExportPdfBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (fileName: String, subject: String) -> Unit
 ) {
-    var fileName by remember { mutableStateOf(initialFileName) }
     var subject by remember { mutableStateOf("") }
+    var fileName by remember { mutableStateOf(initialFileName) }
     var expanded by remember { mutableStateOf(false) }
+
+    // Update filename when subject changes
+    LaunchedEffect(subject) {
+        val datePart = initialFileName.removePrefix("Attendance_")
+        fileName = if (subject.isBlank()) {
+            initialFileName
+        } else {
+            val sanitizedSubject = subject.trim().replace(Regex("[^a-zA-Z0-9]"), "_")
+            "Attendance_${sanitizedSubject}_$datePart"
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -72,14 +84,6 @@ fun ExportPdfBottomSheet(
             }
 
             HorizontalDivider()
-
-            OutlinedTextField(
-                value = fileName,
-                onValueChange = { fileName = it },
-                label = { Text("File Name") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
 
             ExposedDropdownMenuBox(
                 expanded = expanded,
@@ -117,6 +121,14 @@ fun ExportPdfBottomSheet(
                     }
                 }
             }
+
+            OutlinedTextField(
+                value = fileName,
+                onValueChange = { fileName = it },
+                label = { Text("File Name") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 

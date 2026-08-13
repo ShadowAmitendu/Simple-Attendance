@@ -413,11 +413,15 @@ fun AttendanceScreen(
                 },
                 onConfirm = { roll, name, pickedUri ->
                     val finalImageUri = pickedUri?.let { uriString ->
-                        viewModel.saveImageToInternalStorage(
-                            context,
-                            uriString.toUri()
-                        )
-                    } ?: editingStudent?.imageUri
+                        if (uriString.startsWith("content://")) {
+                            viewModel.saveImageToInternalStorage(
+                                context,
+                                uriString.toUri()
+                            )
+                        } else {
+                            uriString
+                        }
+                    }
 
                     if (editingStudent == null) {
                         viewModel.addStudent(roll, name, finalImageUri) { _, _ -> }
@@ -512,7 +516,18 @@ fun StudentBottomSheetContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        if (imageUri != null) {
+            TextButton(
+                onClick = { imageUri = null },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Remove Photo")
+            }
+        } else {
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
         TextField(
             value = roll,
@@ -663,7 +678,7 @@ fun SwipeToRevealStudentItem(
             .background(
                 when {
                     state.requireOffset() > 0 -> MaterialTheme.colorScheme.primaryContainer
-                    state.requireOffset() < 0 -> MaterialTheme.colorScheme.surfaceVariant
+                    state.requireOffset() < 0 -> MaterialTheme.colorScheme.secondaryContainer
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 }
             )
