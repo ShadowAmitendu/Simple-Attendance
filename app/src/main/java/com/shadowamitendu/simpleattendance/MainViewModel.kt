@@ -2,6 +2,7 @@ package com.shadowamitendu.simpleattendance
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -33,7 +34,10 @@ import java.io.InputStreamReader
 import java.util.Date
 import java.util.UUID
 
-class MainViewModel(private val repository: StudentRepository) : ViewModel() {
+class MainViewModel(
+    private val repository: StudentRepository,
+    private val prefs: SharedPreferences
+) : ViewModel() {
 
     private val _students = MutableStateFlow<List<StudentEntity>>(emptyList())
     val students: StateFlow<List<StudentEntity>> = _students.asStateFlow()
@@ -84,18 +88,42 @@ class MainViewModel(private val repository: StudentRepository) : ViewModel() {
     val showOnboarding = _showOnboarding.asStateFlow()
 
     // Settings
-    private val _showProfilePictures = MutableStateFlow(true)
+    private val _showProfilePictures = MutableStateFlow(prefs.getBoolean("show_profile_pictures", true))
     val showProfilePictures = _showProfilePictures.asStateFlow()
 
-    private val _clearSelectionAfterAction = MutableStateFlow(true)
+    private val _clearSelectionAfterAction = MutableStateFlow(prefs.getBoolean("clear_selection", true))
     val clearSelectionAfterAction = _clearSelectionAfterAction.asStateFlow()
 
-    private val _forceDarkMode = MutableStateFlow(false)
+    private val _forceDarkMode = MutableStateFlow(prefs.getBoolean("force_dark_mode", false))
     val forceDarkMode = _forceDarkMode.asStateFlow()
 
-    fun toggleProfilePictures() { _showProfilePictures.value = !_showProfilePictures.value }
-    fun toggleClearSelection() { _clearSelectionAfterAction.value = !_clearSelectionAfterAction.value }
-    fun toggleForceDarkMode() { _forceDarkMode.value = !_forceDarkMode.value }
+    private val _isBiometricEnabled = MutableStateFlow(prefs.getBoolean("biometric_enabled", false))
+    val isBiometricEnabled = _isBiometricEnabled.asStateFlow()
+
+    fun toggleProfilePictures() { 
+        val newValue = !_showProfilePictures.value
+        _showProfilePictures.value = newValue
+        prefs.edit().putBoolean("show_profile_pictures", newValue).apply()
+    }
+    
+    fun toggleClearSelection() { 
+        val newValue = !_clearSelectionAfterAction.value
+        _clearSelectionAfterAction.value = newValue
+        prefs.edit().putBoolean("clear_selection", newValue).apply()
+    }
+    
+    fun toggleForceDarkMode() { 
+        val newValue = !_forceDarkMode.value
+        _forceDarkMode.value = newValue
+        prefs.edit().putBoolean("force_dark_mode", newValue).apply()
+    }
+
+    fun toggleBiometric() {
+        val newValue = !_isBiometricEnabled.value
+        _isBiometricEnabled.value = newValue
+        prefs.edit().putBoolean("biometric_enabled", newValue).apply()
+    }
+
     fun dismissOnboarding() { _showOnboarding.value = false }
 
     val subjects: StateFlow<List<String>> = repository.getAllSubjects()
@@ -161,6 +189,12 @@ class MainViewModel(private val repository: StudentRepository) : ViewModel() {
     fun toggleSelection(roll: String) {
         _selectedRolls.update { current ->
             if (roll in current) current - roll else current + roll
+        }
+    }
+
+    fun updateSelectionRange(rolls: List<String>, selected: Boolean) {
+        _selectedRolls.update { current ->
+            if (selected) current + rolls else current - rolls
         }
     }
 

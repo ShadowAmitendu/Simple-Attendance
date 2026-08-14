@@ -14,8 +14,11 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -90,11 +94,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -150,6 +157,8 @@ fun AttendanceScreen(
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    val lazyListState = rememberLazyListState()
     val sheetState = rememberModalBottomSheetState()
     val exportSheetState = rememberModalBottomSheetState()
 
@@ -325,7 +334,11 @@ fun AttendanceScreen(
         ) { padding ->
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
-                onRefresh = { showResetConfirm = true },
+                onRefresh = { 
+                    if (!isSelectionMode) {
+                        showResetConfirm = true 
+                    }
+                },
                 modifier = Modifier.padding(padding)
             ) {
                 if (students.isNotEmpty() || searchQuery.isNotEmpty()) {
@@ -334,8 +347,129 @@ fun AttendanceScreen(
                     val absentCount = allStudents.count { it.status == AttendanceStatus.ABSENT }
                     val leftCount = allStudents.count { it.status == AttendanceStatus.LEFT }
 
+                    // Track drag selection
+                    var initialDragIndex by remember { mutableStateOf<Int?>(null) }
+                    var currentDragIndex by remember { mutableStateOf<Int?>(null) }
+                    var dragSelectMode by remember { mutableStateOf<Boolean?>(null) } // true for select, false for deselect
+                    var currentDragY by remember { mutableStateOf<Float?>(null) }
+
+                    val currentStudents by rememberUpdatedState(students)
+                    val currentSelectedRolls by rememberUpdatedState(selectedRolls)
+
+                    // Auto-scrolling logic
+                    LaunchedEffect(initialDragIndex, currentDragY) {
+                        if (initialDragIndex != null && currentDragY != null) {
+                            while (true) {
+                                val y = currentDragY ?: break
+                                val viewportHeight = lazyListState.layoutInfo.viewportSize.height.toFloat()
+                                if (viewportHeight <= 0f) {
+                                    delay(16)
+                                    continue
+                                }
+                                
+                                val scrollZone = 120f
+                                val scrollAmount = when {
+                                    y < scrollZone -> {
+                                        val ratio = ((scrollZone - y) / scrollZone).coerceIn(0f, 1f)
+                                        -ratio * ratio * 25f 
+                                    }
+                                    y > viewportHeight - scrollZone -> {
+                                        val ratio = ((y - (viewportHeight - scrollZone)) / scrollZone).coerceIn(0f, 1f)
+                                        ratio * ratio * 25f
+                                    }
+                                    else -> 0f
+                                }
+                                
+                                if (scrollAmount != 0f) {
+                                    lazyListState.scrollBy(scrollAmount)
+                                    
+                                    val items = lazyListState.layoutInfo.visibleItemsInfo
+                                    val hitItem = items.find { 
+                                        y.toInt() in it.offset..(it.offset + it.size) 
+                                    }
+                                    if (hitItem != null && hitItem.index > 0) {
+                                        val studentIndex = hitItem.index - 1
+                                        if (studentIndex in currentStudents.indices && studentIndex != currentDragIndex) {
+                                            currentDragIndex = studentIndex
+                                            initialDragIndex?.let { start ->
+                                                val min = if (start < studentIndex) start else studentIndex
+                                                val max = if (start > studentIndex) start else studentIndex
+                                                val rollsInRange = (min..max).map { currentStudents[it].roll }
+                                                viewModel.updateSelectionRange(rollsInRange, dragSelectMode ?: true)
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+                                    }
+                                }
+                                withFrameMillis { } 
+                            }
+                        }
+                    }
+
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = lazyListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        currentDragY = offset.y
+                                        val items = lazyListState.layoutInfo.visibleItemsInfo
+                                        // Find item with a bit of tolerance to ensure hits
+                                        val hitItem = items.find { 
+                                            offset.y.toInt() in (it.offset - 10)..(it.offset + it.size + 10)
+                                        }
+                                        if (hitItem != null && hitItem.index > 0) {
+                                            val studentIndex = hitItem.index - 1
+                                            if (studentIndex in currentStudents.indices) {
+                                                initialDragIndex = studentIndex
+                                                currentDragIndex = studentIndex
+                                                val student = currentStudents[studentIndex]
+                                                val isSelected = student.roll in currentSelectedRolls
+                                                dragSelectMode = !isSelected
+                                                
+                                                viewModel.toggleSelection(student.roll)
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
+                                        }
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val y = change.position.y
+                                        currentDragY = y
+                                        val items = lazyListState.layoutInfo.visibleItemsInfo
+                                        val hitItem = items.find { 
+                                            y.toInt() in (it.offset - 10)..(it.offset + it.size + 10)
+                                        }
+                                        
+                                        if (hitItem != null && hitItem.index > 0) {
+                                            val studentIndex = hitItem.index - 1
+                                            if (studentIndex in currentStudents.indices && studentIndex != currentDragIndex) {
+                                                currentDragIndex = studentIndex
+                                                initialDragIndex?.let { start ->
+                                                    val min = if (start < studentIndex) start else studentIndex
+                                                    val max = if (start > studentIndex) start else studentIndex
+                                                    val rollsInRange = (min..max).map { currentStudents[it].roll }
+                                                    viewModel.updateSelectionRange(rollsInRange, dragSelectMode ?: true)
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        initialDragIndex = null
+                                        currentDragIndex = null
+                                        dragSelectMode = null
+                                        currentDragY = null
+                                    },
+                                    onDragCancel = {
+                                        initialDragIndex = null
+                                        currentDragIndex = null
+                                        dragSelectMode = null
+                                        currentDragY = null
+                                    }
+                                )
+                            },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -1023,14 +1157,14 @@ fun StudentItem(
     onEditPhoto: () -> Unit,
     showProfilePictures: Boolean = true
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = {
                     if (isSelectionMode) onToggleSelection() else onToggleAttendance()
-                },
-                onLongClick = onToggleSelection
+                }
             ),
         shape = shape,
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,

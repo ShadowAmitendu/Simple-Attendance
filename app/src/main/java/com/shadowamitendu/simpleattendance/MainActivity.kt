@@ -17,12 +17,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -47,7 +53,8 @@ class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels {
         val db = AppDatabase.getDatabase(this)
-        MainViewModelFactory(StudentRepository(db.studentDao(), db.subjectDao()))
+        val prefs = getSharedPreferences("attendance_prefs", MODE_PRIVATE)
+        MainViewModelFactory(StudentRepository(db.studentDao(), db.subjectDao()), prefs)
     }
 
     private val pdfExporter = PdfExporter()
@@ -71,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingSecondaryColor: Int = 0
     private var pendingErrorColor: Int = 0
 
+    private var isUnlocked by mutableStateOf(false)
+
     companion object {
         private const val PERMISSION_REQUEST_CODE = 100
     }
@@ -86,48 +95,90 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         checkAndRequestPermissions()
 
+        if (viewModel.isBiometricEnabled.value) {
+            showBiometricPrompt()
+        } else {
+            isUnlocked = true
+        }
+
         setContent {
             val forceDarkMode by viewModel.forceDarkMode.collectAsState()
             SimpleAttendanceTheme(darkTheme = forceDarkMode || androidx.compose.foundation.isSystemInDarkTheme()) {
-                val navController = rememberNavController()
-                NavHost(
-                    navController = navController,
-                    startDestination = "attendance",
-                    enterTransition = { slideInHorizontally { it } + fadeIn() },
-                    exitTransition = { slideOutHorizontally { -it } + fadeOut() },
-                    popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
-                    popExitTransition = { slideOutHorizontally { it } + fadeOut() }
-                ) {
-                    composable("attendance") {
-                        AttendanceScreen(
-                            viewModel = viewModel,
-                            onImportClick = { openCsvPicker() },
-                            onExportClick = { fileName, subject, primary, secondary, error ->
-                                pendingPrimaryColor = primary
-                                pendingSecondaryColor = secondary
-                                pendingErrorColor = error
-                                if (subject.isNotBlank()) {
-                                    viewModel.addSubject(subject)
-                                }
-                                exportPdfDirectly(fileName, subject)
-                            },
-                            onShowDatePicker = { showDatePicker() },
-                            onNavigateToSettings = { navController.navigate("settings") }
-                        )
+                if (isUnlocked) {
+                    val navController = rememberNavController()
+                    NavHost(
+                        navController = navController,
+                        startDestination = "attendance",
+                        enterTransition = { slideInHorizontally { it } + fadeIn() },
+                        exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                        popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                        popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+                    ) {
+                        composable("attendance") {
+                            AttendanceScreen(
+                                viewModel = viewModel,
+                                onImportClick = { openCsvPicker() },
+                                onExportClick = { fileName, subject, primary, secondary, error ->
+                                    pendingPrimaryColor = primary
+                                    pendingSecondaryColor = secondary
+                                    pendingErrorColor = error
+                                    if (subject.isNotBlank()) {
+                                        viewModel.addSubject(subject)
+                                    }
+                                    exportPdfDirectly(fileName, subject)
+                                },
+                                onShowDatePicker = { showDatePicker() },
+                                onNavigateToSettings = { navController.navigate("settings") }
+                            )
+                        }
+                        composable("settings") { 
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onNavigateToAbout = { navController.navigate("about") },
+                                onNavigateToUpdates = { navController.navigate("updates") }
+                            ) 
+                        }
+                        composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
+                        composable("updates") { UpdateScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
                     }
-                    composable("settings") { 
-                        SettingsScreen(
-                            viewModel = viewModel,
-                            onBack = { navController.popBackStack() },
-                            onNavigateToAbout = { navController.navigate("about") },
-                            onNavigateToUpdates = { navController.navigate("updates") }
-                        ) 
+                } else {
+                    // Empty or loading state while waiting for biometric
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        // You could show a logo or message here
                     }
-                    composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
-                    composable("updates") { UpdateScreen(viewModel = viewModel, onBack = { navController.popBackStack() }) }
                 }
             }
         }
+    }
+
+    private fun showBiometricPrompt() {
+        val executor = ContextCompat.getMainExecutor(this)
+        val biometricPrompt = BiometricPrompt(this, executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    isUnlocked = true
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode == BiometricPrompt.ERROR_USER_CANCELED || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                        finish()
+                    }
+                }
+            })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Simple Attendance")
+            .setSubtitle("Authenticate to access your records")
+            .setNegativeButtonText("Close App")
+            .build()
+
+        biometricPrompt.authenticate(promptInfo)
     }
 
     private fun openCsvPicker() {

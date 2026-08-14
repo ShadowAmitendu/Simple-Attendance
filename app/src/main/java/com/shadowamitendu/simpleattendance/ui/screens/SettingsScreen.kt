@@ -2,28 +2,30 @@ package com.shadowamitendu.simpleattendance.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Subject
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Portrait
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.automirrored.filled.Subject
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.shadowamitendu.simpleattendance.MainViewModel
 import kotlinx.coroutines.launch
@@ -79,7 +82,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showResetConfirm = false
-                    viewModel.resetAttendance { success, message ->
+                    viewModel.resetAttendance { _, message ->
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     }
                 }) { Text("Reset") }
@@ -99,7 +102,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         showClearAllConfirm = false
-                        viewModel.clearAllData { success, message ->
+                        viewModel.clearAllData { _, message ->
                             scope.launch { snackbarHostState.showSnackbar(message) }
                         }
                     },
@@ -121,7 +124,8 @@ fun SettingsScreen(
                     value = newSubjectName,
                     onValueChange = { newSubjectName = it },
                     label = { Text("Subject Name") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                 )
             },
             confirmButton = {
@@ -158,6 +162,7 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsSectionTitle("Appearance")
             SettingsToggleItem(
                 title = "Show Profile Pictures",
@@ -173,7 +178,16 @@ fun SettingsScreen(
                 checked = viewModel.forceDarkMode.collectAsState().value,
                 onCheckedChange = { viewModel.toggleForceDarkMode() }
             )
+            val isBiometricEnabled by viewModel.isBiometricEnabled.collectAsState()
+            SettingsToggleItem(
+                title = "Biometric Lock",
+                subtitle = "Require fingerprint/face to open app",
+                icon = Icons.Default.Fingerprint,
+                checked = isBiometricEnabled,
+                onCheckedChange = { viewModel.toggleBiometric() }
+            )
 
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsSectionTitle("Attendance Logic")
             SettingsToggleItem(
                 title = "Auto-clear Selection",
@@ -183,6 +197,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.toggleClearSelection() }
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsSectionTitle("Subjects")
             subjects.forEach { subject ->
                 ListItem(
@@ -207,6 +222,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { showAddSubjectDialog = true }
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsSectionTitle("Data Management")
             ListItem(
                 headlineContent = { Text("Reset Attendance") },
@@ -227,6 +243,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { showClearAllConfirm = true }
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsSectionTitle("App Information")
             ListItem(
                 headlineContent = { Text("About") },
@@ -247,7 +264,7 @@ fun SettingsScreen(
 @Composable
 fun SettingsSectionTitle(title: String) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
@@ -255,7 +272,7 @@ fun SettingsSectionTitle(title: String) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 10.dp)
         )
     }
 }

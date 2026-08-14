@@ -132,6 +132,12 @@ fun AboutScreen(onBack: () -> Unit) {
                 subtitle = "Shadow Amitendu",
                 onClick = { uriHandler.openUri("https://github.com/ShadowAmitendu") }
             )
+            AboutInfoItem(
+                icon = Icons.Default.Language,
+                title = "Official Website",
+                subtitle = "shadowamitendu.github.io",
+                onClick = { uriHandler.openUri("https://shadowamitendu.github.io") }
+            )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
@@ -147,12 +153,6 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = "Rate the App",
                 subtitle = "Support the project with a star",
                 onClick = { uriHandler.openUri("https://github.com/ShadowAmitendu/Simple-Attendance") }
-            )
-            AboutInfoItem(
-                icon = Icons.Default.Language,
-                title = "Official Website",
-                subtitle = "shadowamitendu.github.io",
-                onClick = { uriHandler.openUri("https://shadowamitendu.github.io") }
             )
 
             Spacer(modifier = Modifier.height(32.dp))
