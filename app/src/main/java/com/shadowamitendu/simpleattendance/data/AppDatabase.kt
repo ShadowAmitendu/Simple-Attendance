@@ -20,8 +20,13 @@ class Converters {
 }
 
 @Database(
-    entities = [StudentEntity::class, SubjectEntity::class],
-    version = 4,
+    entities = [
+        StudentEntity::class,
+        SubjectEntity::class,
+        AttendanceRecordEntity::class,
+        ClassGroupEntity::class
+    ],
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -29,6 +34,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun studentDao(): StudentDao
     abstract fun subjectDao(): SubjectDao
+    abstract fun attendanceRecordDao(): AttendanceRecordDao
+    abstract fun classGroupDao(): ClassGroupDao
 
     companion object {
         @Volatile
@@ -41,7 +48,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "attendance_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
                 instance

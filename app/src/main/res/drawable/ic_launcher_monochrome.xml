@@ -2,17 +2,60 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="189"
-    android:viewportHeight="174.27235">
-  <group android:scaleX="0.48705882"
-      android:scaleY="0.4491052"
-      android:translateX="47.620586"
-      android:translateY="48.002865">
-    <group android:translateY="139.49971">
-      <path android:pathData="M69.953125,-78.546875L82.234375,-78.546875C81.671875,-94.34375,67.09375,-106.15625,46.84375,-106.15625C26.796875,-106.15625,11.046875,-94.5,11.046875,-76.90625C11.046875,-62.796875,21.265625,-54.40625,37.640625,-49.703125L50.515625,-46.015625C61.5625,-42.953125,71.390625,-39.0625,71.390625,-28.640625C71.390625,-17.1875,60.34375,-9.609375,45.8125,-9.609375C33.34375,-9.609375,22.296875,-15.140625,21.265625,-27L8.1875,-27C9.40625,-9.8125,23.3125,1.84375,45.8125,1.84375C69.953125,1.84375,83.65625,-11.453125,83.65625,-28.4375C83.65625,-48.0625,65.046875,-54.40625,54.203125,-57.265625L43.5625,-60.140625C35.796875,-62.1875,23.3125,-66.265625,23.3125,-77.515625C23.3125,-87.546875,32.515625,-94.90625,46.4375,-94.90625C59.109375,-94.90625,68.734375,-88.875,69.953125,-78.546875Z"
-          android:fillColor="#000000"/>
-      <path android:pathData="M108.984375,0L119.515625,-29.65625L161.85938,-29.65625L172.39062,0L185.6875,0L147.23438,-104.734375L134.14062,-104.734375L95.6875,0L108.984375,0ZM123.5,-40.90625L140.26562,-88.15625L141.09375,-88.15625L157.85938,-40.90625L123.5,-40.90625Z"
-          android:fillColor="#000000"/>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Scaled cleanly to fit strictly within the 66dp Android Adaptive Icon Safe Keyline Zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.68"
+        android:scaleY="0.68">
+
+        <!-- Top Metallic Clip -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M44,22 L64,22 A4,4 0 0,1 68,26 L68,29 L40,29 L40,26 A4,4 0 0,1 44,22 Z" />
+
+        <!-- Main Clipboard Body Frame with Cutout -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="
+                M34,26 L74,26 A8,8 0 0,1 82,34 L82,78 A8,8 0 0,1 74,86 L34,86 A8,8 0 0,1 26,78 L26,34 A8,8 0 0,1 34,26 Z
+                M33,33 L75,33 A4,4 0 0,1 79,37 L79,75 A4,4 0 0,1 75,79 L33,79 A4,4 0 0,1 29,75 L29,37 A4,4 0 0,1 33,33 Z" />
+
+        <!-- Row 1: Item Dot & Line -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M34,42 A2.5,2.5 0 1,0 34,37 A2.5,2.5 0 1,0 34,42 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41,38 L70,38 A1.5,1.5 0 0,1 70,41 L41,41 A1.5,1.5 0 0,1 41,38 Z" />
+
+        <!-- Row 2: Item Dot & Line -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M34,53 A2.5,2.5 0 1,0 34,48 A2.5,2.5 0 1,0 34,53 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41,49 L62,49 A1.5,1.5 0 0,1 62,52 L41,52 A1.5,1.5 0 0,1 41,49 Z" />
+
+        <!-- Row 3: Item Dot & Line -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M34,64 A2.5,2.5 0 1,0 34,59 A2.5,2.5 0 1,0 34,64 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41,60 L54,60 A1.5,1.5 0 0,1 54,63 L41,63 A1.5,1.5 0 0,1 41,60 Z" />
+
+        <!-- Floating Badge Solid Circle with Checkmark Cutout -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="
+                M69,67 A15,15 0 1,0 69,37 A15,15 0 1,0 69,67 Z
+                M66.5,58.5 L60.5,52.5 L62.6,50.4 L66.5,54.3 L75.4,45.4 L77.5,47.5 Z" />
+
     </group>
-  </group>
 </vector>

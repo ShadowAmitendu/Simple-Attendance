@@ -1,14 +1,14 @@
 package com.shadowamitendu.simpleattendance
 
-import android.app.Activity
+import android.content.ContentResolver
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.graphics.toColorInt
+import com.shadowamitendu.simpleattendance.data.AttendanceStatus
 import com.shadowamitendu.simpleattendance.data.StudentEntity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -16,378 +16,296 @@ import java.util.Locale
 
 class PdfExporter {
 
+    // ── Standard Simple Blue Palette (No Custom Theming) ─────────────────
+    private val bluePrimary = "#1E3A8A".toColorInt()       // Deep Classic Navy Blue
+    private val blueSecondary = "#2563EB".toColorInt()     // Royal Accent Blue
+    private val blueHeaderBg = "#DBEAFE".toColorInt()      // Light Blue Header Container
+    private val blueSummaryBg = "#EFF6FF".toColorInt()     // Ice Blue Summary Box
+    private val textDark = "#0F172A".toColorInt()          // Dark Charcoal Body Text
+    private val textLight = "#64748B".toColorInt()         // Slate Gray Secondary Text
+    private val rowAlternateBg = "#F8FAFC".toColorInt()    // Clean Row Striping
+    private val colorPresent = "#16A34A".toColorInt()      // Standard Emerald Green
+    private val colorAbsent = "#DC2626".toColorInt()       // Standard Crimson Red
+    private val colorLeft = "#D97706".toColorInt()         // Standard Warm Amber
+
     fun exportAttendanceToUri(
-        activity: Activity,
+        contentResolver: ContentResolver,
         students: List<StudentEntity>,
         uri: Uri,
         date: String,
         subject: String = "",
-        primaryColor: Int = "#2E7D32".toColorInt(),
-        secondaryColor: Int = "#4CAF50".toColorInt(),
-        errorColor: Int = "#C62828".toColorInt()
+        primaryColor: Int = 0,
+        secondaryColor: Int = 0,
+        errorColor: Int = 0
     ) {
-        val outputStream = activity.contentResolver.openOutputStream(uri)
+        val outputStream = contentResolver.openOutputStream(uri)
             ?: throw Exception("Unable to open file for writing")
 
-        val pdfDocument = PdfDocument()
-        val pageWidth = 595   // A4 width
-        val pageHeight = 842  // A4 height
-        var pageNumber = 1
+        outputStream.use { stream ->
+            val pdfDocument = PdfDocument()
+            try {
+                val pageWidth = 595   // A4 width
+                val pageHeight = 842  // A4 height
+                var pageNumber = 1
 
-        // Use passed colors or modern defaults
-        val textDark = "#212121".toColorInt()     // Dark gray
-        val textLight = "#757575".toColorInt()    // Light gray
-        val backgroundColor = "#F8F9FA".toColorInt() // Light background
+                val paints = createPaints()
 
-        // Paint objects with modern styling
-        val paintTitle = Paint().apply {
-            textSize = 26f
-            color = primaryColor
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
+                fun drawPageHeader(canvas: Canvas, pageNum: Int): Int {
+                    var y = 40
 
-        val paintSubtitle = Paint().apply {
-            textSize = 14f
-            color = textLight
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
+                    canvas.drawText("ATTENDANCE REPORT", 30f, y + 20f, paints.title)
+                    y += 45
 
-        Paint().apply {
-            textSize = 12f
-            color = Color.WHITE
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
+                    if (pageNum == 1) {
+                        val dateText = "Date: $date"
+                        canvas.drawText(dateText, 30f, y + 10f, paints.subtitle)
 
-        val paintText = Paint().apply {
-            textSize = 11f
-            color = textDark
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
+                        val currentTime =
+                            SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault()).format(
+                                Date()
+                            )
+                        val genText = "Generated: $currentTime"
+                        val genTextWidth = paints.subtitle.measureText(genText)
+                        canvas.drawText(
+                            genText,
+                            pageWidth - 30f - genTextWidth,
+                            y + 10f,
+                            paints.subtitle
+                        )
 
-        val paintPresent = Paint().apply {
-            textSize = 11f
-            color = primaryColor
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
+                        y += 25
 
-        val paintAbsent = Paint().apply {
-            textSize = 11f
-            color = errorColor
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
+                        if (subject.isNotBlank()) {
+                            canvas.drawText("Subject: $subject", 30f, y + 10f, paints.subtitle)
+                            y += 25
+                        }
 
-        val paintLeft = Paint().apply {
-            textSize = 11f
-            color = textLight
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
+                        if (y < 130) y = 130
 
-        val paintStats = Paint().apply {
-            textSize = 11f
-            color = textLight
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
+                        // Summary box with clean blue palette
+                        val presentCount = students.count { it.status == AttendanceStatus.PRESENT }
+                        val absentCount = students.count { it.status == AttendanceStatus.ABSENT }
+                        val leftCount = students.count { it.status == AttendanceStatus.LEFT }
+                        val totalStudents = students.size
+                        val attendanceRate =
+                            if (totalStudents > 0) (presentCount * 100f / totalStudents) else 0f
 
-        val paintFooter = Paint().apply {
-            textSize = 10f
-            color = textLight
-            isAntiAlias = true
-        }
+                        val statsRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 60f)
+                        canvas.drawRoundRect(statsRect, 8f, 8f, Paint().apply {
+                            color = blueSummaryBg
+                            style = Paint.Style.FILL
+                        })
+                        canvas.drawRoundRect(statsRect, 8f, 8f, Paint().apply {
+                            color = blueSecondary
+                            style = Paint.Style.STROKE
+                            strokeWidth = 1.5f
+                            isAntiAlias = true
+                        })
 
-        fun drawPageHeader(canvas: Canvas, pageNum: Int): Int {
-            var y = 40
+                        val summaryPaint = Paint().apply {
+                            textSize = 12f
+                            color = bluePrimary
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            isAntiAlias = true
+                        }
+                        canvas.drawText("SUMMARY", 50f, y + 20f, summaryPaint)
 
-            // Title - Aligned with the content boxes (30f)
-            canvas.drawText("ATTENDANCE REPORT", 30f, y + 20f, paintTitle)
-            y += 45
+                        canvas.drawText("Total: $totalStudents", 50f, y + 42f, paints.stats)
+                        canvas.drawText("Present: $presentCount", 140f, y + 42f, paints.present)
+                        canvas.drawText("Absent: $absentCount", 240f, y + 42f, paints.absent)
+                        canvas.drawText("Left: $leftCount", 330f, y + 42f, paints.left)
+                        canvas.drawText(
+                            "Rate: ${String.format(Locale.getDefault(), "%.1f", attendanceRate)}%",
+                            410f, y + 42f, paints.stats
+                        )
 
-            // Date and generation info - Only on first page, single line
-            if (pageNum == 1) {
-                val dateText = "Date: $date"
-                canvas.drawText(dateText, 30f, y + 10f, paintSubtitle)
+                        y += 80
+                    } else {
+                        y = 90
+                    }
 
-                val currentTime =
-                    SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault()).format(Date())
-                val genText = "Generated: $currentTime"
-                val genTextWidth = paintSubtitle.measureText(genText)
-                canvas.drawText(genText, pageWidth - 30f - genTextWidth, y + 10f, paintSubtitle)
+                    // Table header with soft blue fill and navy border
+                    val tableHeaderRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 30f)
+                    canvas.drawRoundRect(tableHeaderRect, 4f, 4f, Paint().apply {
+                        color = blueHeaderBg
+                        style = Paint.Style.FILL
+                    })
+                    canvas.drawRoundRect(tableHeaderRect, 4f, 4f, Paint().apply {
+                        color = bluePrimary
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1f
+                        isAntiAlias = true
+                    })
 
-                y += 25 // Spacing after date/time line
+                    val headerPaint = Paint().apply {
+                        textSize = 11f
+                        color = bluePrimary
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        isAntiAlias = true
+                    }
+                    canvas.drawText("S.No.", 45f, y + 20f, headerPaint)
+                    canvas.drawText("Roll No.", 90f, y + 20f, headerPaint)
+                    canvas.drawText("Student Name", 180f, y + 20f, headerPaint)
+                    canvas.drawText("Status", 480f, y + 20f, headerPaint)
 
-                if (subject.isNotBlank()) {
-                    val subjectText = "Subject: $subject"
-                    canvas.drawText(subjectText, 30f, y + 10f, paintSubtitle)
-                    y += 25 // Additional spacing if subject exists
+                    return y + 40
                 }
 
-                // Ensure enough space for the summary box
-                if (y < 130) y = 130
+                // Pagination and row rendering
+                var pageInfo =
+                    PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                var page = pdfDocument.startPage(pageInfo)
+                var canvas = page.canvas
 
-                val presentCount =
-                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT }
-                val absentCount =
-                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT }
-                val leftCount =
-                    students.count { it.status == com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT }
-                val totalStudents = students.size
-                val attendanceRate =
-                    if (totalStudents > 0) (presentCount * 100f / totalStudents) else 0f
+                var y = drawPageHeader(canvas, pageNumber)
+                var serialNumber = 1
 
-                val statsRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 60f)
-                val statsPaint = Paint().apply {
-                    color = backgroundColor
-                    style = Paint.Style.FILL
+                for (student in students) {
+                    if (y > pageHeight - 70) {
+                        canvas.drawText(
+                            "Simple Attendance App",
+                            50f,
+                            pageHeight - 30f,
+                            paints.footer
+                        )
+                        canvas.drawText(
+                            "Page $pageNumber",
+                            pageWidth - 100f,
+                            pageHeight - 30f,
+                            paints.footer
+                        )
+                        pdfDocument.finishPage(page)
+
+                        pageNumber++
+                        pageInfo =
+                            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                        page = pdfDocument.startPage(pageInfo)
+                        canvas = page.canvas
+                        y = drawPageHeader(canvas, pageNumber)
+                    }
+
+                    // Alternating row background
+                    if (serialNumber % 2 == 0) {
+                        canvas.drawRect(
+                            RectF(30f, y - 6f, pageWidth - 30f, y + 18f),
+                            Paint().apply { color = rowAlternateBg; style = Paint.Style.FILL }
+                        )
+                    }
+
+                    canvas.drawText("$serialNumber.", 45f, y + 8f, paints.text)
+
+                    val displayRoll = if (student.roll.length > 12) {
+                        student.roll.substring(0, 9) + "..."
+                    } else {
+                        student.roll
+                    }
+                    canvas.drawText(displayRoll, 90f, y + 8f, paints.text)
+
+                    val displayName = if (student.name.length > 28) {
+                        student.name.substring(0, 25) + "..."
+                    } else {
+                        student.name.uppercase()
+                    }
+                    canvas.drawText(displayName, 180f, y + 8f, paints.text)
+
+                    val (status, statusPaint, dotColor) = when (student.status) {
+                        AttendanceStatus.PRESENT -> Triple("Present", paints.present, colorPresent)
+                        AttendanceStatus.ABSENT -> Triple("Absent", paints.absent, colorAbsent)
+                        AttendanceStatus.LEFT -> Triple("Left", paints.left, colorLeft)
+                    }
+                    canvas.drawText(status, 480f, y + 8f, statusPaint)
+
+                    // Status indicator dot
+                    canvas.drawCircle(468f, y + 4f, 3.5f, Paint().apply {
+                        color = dotColor
+                        style = Paint.Style.FILL
+                        isAntiAlias = true
+                    })
+
+                    y += 22
+                    serialNumber++
                 }
-                canvas.drawRoundRect(statsRect, 8f, 8f, statsPaint)
 
-                val borderPaint = Paint().apply {
-                    color = secondaryColor
-                    style = Paint.Style.STROKE
-                    strokeWidth = 2f
-                }
-                canvas.drawRoundRect(statsRect, 8f, 8f, borderPaint)
-
-                val summaryPaint = Paint().apply {
-                    textSize = 12f
-                    color = primaryColor
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    isAntiAlias = true
-                }
-                canvas.drawText("SUMMARY", 50f, y + 20f, summaryPaint)
-
-                val statsPaintGreen = Paint().apply {
-                    textSize = 11f
-                    color = primaryColor
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                    isAntiAlias = true
-                }
-
-                val statsPaintRed = Paint().apply {
-                    textSize = 11f
-                    color = errorColor
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                    isAntiAlias = true
-                }
-
-                canvas.drawText("Total: $totalStudents", 50f, y + 40f, paintStats)
-                canvas.drawText("Present: $presentCount", 130f, y + 40f, statsPaintGreen)
-                canvas.drawText("Absent: $absentCount", 220f, y + 40f, statsPaintRed)
-                canvas.drawText("Left: $leftCount", 310f, y + 40f, paintStats)
+                // Footer for last page
+                canvas.drawText("Simple Attendance App", 50f, pageHeight - 30f, paints.footer)
                 canvas.drawText(
-                    "Rate: ${String.format("%.1f", attendanceRate)}%",
-                    380f,
-                    y + 40f,
-                    paintStats
+                    "Page $pageNumber",
+                    pageWidth - 100f,
+                    pageHeight - 30f,
+                    paints.footer
                 )
 
-                y += 80
-            } else {
-                y = 90 // Start higher on subsequent pages
+                pdfDocument.finishPage(page)
+                pdfDocument.writeTo(stream)
+            } finally {
+                pdfDocument.close()
             }
+        }
+    }
 
-            // Table header with lighter background
-            val tableHeaderRect = RectF(30f, y.toFloat(), pageWidth - 30f, y + 30f)
-            val tableHeaderPaint = Paint().apply {
-                color = secondaryColor
-                alpha = 40
-                style = Paint.Style.FILL
-            }
-            canvas.drawRoundRect(tableHeaderRect, 4f, 4f, tableHeaderPaint)
-
-            val borderPaint = Paint().apply {
-                color = primaryColor
-                style = Paint.Style.STROKE
-                strokeWidth = 1f
-            }
-            canvas.drawRoundRect(tableHeaderRect, 4f, 4f, borderPaint)
-
-            val headerTextPaint = Paint().apply {
-                textSize = 12f
-                color = primaryColor
+    /**
+     * Creates all Paint objects using the Standard Simple Blue Palette.
+     */
+    private fun createPaints(): PdfPaints {
+        return PdfPaints(
+            title = Paint().apply {
+                textSize = 24f
+                color = bluePrimary
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 isAntiAlias = true
-            }
-
-            canvas.drawText("S.No.", 45f, y + 20f, headerTextPaint)
-            canvas.drawText("Roll No.", 90f, y + 20f, headerTextPaint)
-            canvas.drawText("Student Name", 180f, y + 20f, headerTextPaint)
-            canvas.drawText("Status", 480f, y + 20f, headerTextPaint)
-
-            return y + 40 // Return where rows should start
-        }
-
-        // Start first page
-        var pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-        var page = pdfDocument.startPage(pageInfo)
-        var canvas = page.canvas
-
-        var y = drawPageHeader(canvas, pageNumber)
-        var serialNumber = 1
-
-        for (student in students) {
-            // Check if we need a new page
-            if (y > pageHeight - 70) {
-                // Footer for current page
-                canvas.drawText("Simple Attendance App", 50f, pageHeight - 30f, paintFooter)
-                canvas.drawText("Page $pageNumber", pageWidth - 100f, pageHeight - 30f, paintFooter)
-
-                pdfDocument.finishPage(page)
-                pageNumber++
-                pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-                page = pdfDocument.startPage(pageInfo)
-                canvas = page.canvas
-                y = drawPageHeader(canvas, pageNumber)
-            }
-
-            // Alternating row colors
-            if (serialNumber % 2 == 0) {
-                val rowRect = RectF(30f, y - 6f, pageWidth - 30f, y + 18f)
-                val rowPaint = Paint().apply {
-                    color = "#F8F9FA".toColorInt()
-                    style = Paint.Style.FILL
-                }
-                canvas.drawRect(rowRect, rowPaint)
-            }
-
-            // Row content with improved spacing
-            canvas.drawText("$serialNumber.", 45f, y + 8f, paintText)
-
-            // Roll number (truncated if too long)
-            val displayRoll = if (student.roll.length > 12) {
-                student.roll.substring(0, 9) + "..."
-            } else {
-                student.roll
-            }
-            canvas.drawText(displayRoll, 90f, y + 8f, paintText)
-
-            // Student name (truncated if too long)
-            val displayName = if (student.name.length > 28) {
-                student.name.substring(0, 25) + "..."
-            } else {
-                student.name.uppercase()
-            }
-            canvas.drawText(displayName, 180f, y + 8f, paintText)
-
-            // Status with different colors and dot indicator
-            val status = when (student.status) {
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> "Present"
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> "Absent"
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> "Left"
-            }
-            val statusPaint = when (student.status) {
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> paintPresent
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> paintAbsent
-                com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> paintLeft
-            }
-            canvas.drawText(status, 480f, y + 8f, statusPaint)
-
-            // Status indicator dot
-            val dotPaint = Paint().apply {
-                color = when (student.status) {
-                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.PRESENT -> primaryColor
-                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.ABSENT -> errorColor
-                    com.shadowamitendu.simpleattendance.data.AttendanceStatus.LEFT -> textLight
-                }
-                style = Paint.Style.FILL
+            },
+            subtitle = Paint().apply {
+                textSize = 13f
+                color = textLight
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                isAntiAlias = true
+            },
+            text = Paint().apply {
+                textSize = 11f
+                color = textDark
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                isAntiAlias = true
+            },
+            present = Paint().apply {
+                textSize = 11f
+                color = colorPresent
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                isAntiAlias = true
+            },
+            absent = Paint().apply {
+                textSize = 11f
+                color = colorAbsent
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                isAntiAlias = true
+            },
+            left = Paint().apply {
+                textSize = 11f
+                color = colorLeft
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                isAntiAlias = true
+            },
+            stats = Paint().apply {
+                textSize = 11f
+                color = textDark
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                isAntiAlias = true
+            },
+            footer = Paint().apply {
+                textSize = 10f
+                color = textLight
                 isAntiAlias = true
             }
-            canvas.drawCircle(465f, y + 4f, 3.5f, dotPaint)
-
-            y += 22
-            serialNumber++
-        }
-
-        // Footer for last page
-        canvas.drawText("Simple Attendance App", 50f, pageHeight - 30f, paintFooter)
-        canvas.drawText("Page $pageNumber", pageWidth - 100f, pageHeight - 30f, paintFooter)
-
-        pdfDocument.finishPage(page)
-        pdfDocument.writeTo(outputStream)
-        pdfDocument.close()
-        outputStream.close()
+        )
     }
 
-    // Fallback method for direct file saving
-    fun exportAttendance(
-        context: android.content.Context,
-        students: List<StudentEntity>,
-        date: String
-    ) {
-        val file = java.io.File(context.getExternalFilesDir(null), "Attendance_$date.pdf")
-
-        try {
-            val outputStream = java.io.FileOutputStream(file)
-
-            // Create a mock URI for the file-based export
-            val pdfDocument = PdfDocument()
-            val pageWidth = 595
-            val pageHeight = 842
-
-            // Use similar logic as exportAttendanceToUri but with FileOutputStream
-            // This is a simplified version for backward compatibility
-            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-
-            val paintTitle = Paint().apply {
-                textSize = 24f
-                isFakeBoldText = true
-                color = "#2E7D32".toColorInt()
-            }
-            val paintText = Paint().apply {
-                textSize = 12f
-                color = "#212121".toColorInt()
-            }
-
-            var y = 50
-            canvas.drawText("Attendance - $date", 50f, y.toFloat(), paintTitle)
-            y += 40
-
-            canvas.drawText(
-                "S.No.  Roll No.       Student Name                    Status",
-                50f,
-                y.toFloat(),
-                paintText
-            )
-            y += 30
-
-            var serialNumber = 1
-            for (student in students) {
-                if (y > pageHeight - 50) break // Simple page overflow handling
-
-                val status = if (student.isPresent) "Present" else "Absent"
-                val line =
-                    "${serialNumber}.     ${student.roll}       ${student.name}       $status"
-                canvas.drawText(line, 50f, y.toFloat(), paintText)
-                y += 20
-                serialNumber++
-            }
-
-            pdfDocument.finishPage(page)
-            pdfDocument.writeTo(outputStream)
-            pdfDocument.close()
-            outputStream.close()
-
-            android.widget.Toast.makeText(
-                context,
-                "PDF saved: ${file.absolutePath}",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-
-        } catch (e: Exception) {
-            android.widget.Toast.makeText(
-                context,
-                "Error saving PDF: ${e.message}",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-        }
-    }
+    private data class PdfPaints(
+        val title: Paint,
+        val subtitle: Paint,
+        val text: Paint,
+        val present: Paint,
+        val absent: Paint,
+        val left: Paint,
+        val stats: Paint,
+        val footer: Paint
+    )
 }

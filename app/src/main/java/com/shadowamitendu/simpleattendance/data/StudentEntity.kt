@@ -4,7 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 enum class AttendanceStatus {
-    PRESENT, ABSENT, LEFT
+    PRESENT,
+    ABSENT,
+    LEFT // Left early during the day's classes
 }
 
 @Entity(tableName = "students")
@@ -12,7 +14,16 @@ data class StudentEntity(
     @PrimaryKey
     val roll: String,
     val name: String,
-    var isPresent: Boolean = false, // Keep for backward compatibility/simple toggle
-    var status: AttendanceStatus = AttendanceStatus.ABSENT,
-    var imageUri: String? = null
+    @Deprecated("Use status == AttendanceStatus.PRESENT instead. Kept for backward compatibility.")
+    val isPresent: Boolean = false,
+    val status: AttendanceStatus = AttendanceStatus.ABSENT,
+    val imageUri: String? = null,
+    val course: String = "General",
+    val batch: String = "General",
+    val section: String = "Section A",
+    val phone: String? = null,
+    val parentPhone: String? = null,
+    val email: String? = null,
+    val isLeftCollege: Boolean = false, // Permanently left/withdrawn from college
+    val leftCollegeReason: String? = null
 )

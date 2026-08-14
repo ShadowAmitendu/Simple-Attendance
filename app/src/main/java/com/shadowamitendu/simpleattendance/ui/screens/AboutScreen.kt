@@ -1,10 +1,8 @@
 package com.shadowamitendu.simpleattendance.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,31 +10,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -45,21 +43,24 @@ import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onOpenDrawer: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
     val version = packageInfo.versionName ?: "1.0.4"
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text("About") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onOpenDrawer) {
+                        Icon(Icons.Default.Menu, contentDescription = "Open navigation menu")
                     }
-                }
+                },
+                scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->
@@ -91,7 +92,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                
+
                 Text(
                     text = "Simple Attendance",
                     style = MaterialTheme.typography.headlineSmall,
@@ -106,13 +107,10 @@ fun AboutScreen(onBack: () -> Unit) {
             }
 
             // Description Card
-            Card(
+            ElevatedCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                    .padding(horizontal = 16.dp)
             ) {
                 Text(
                     text = "Simple Attendance is a lightweight and efficient tool designed for teachers and administrators to easily track student attendance and generate professional PDF reports on the go.",
@@ -124,39 +122,66 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Information List
-            AboutSectionTitle("Developer")
-            AboutInfoItem(
-                icon = Icons.Default.Person,
-                title = "Created by",
-                subtitle = "Shadow Amitendu",
-                onClick = { uriHandler.openUri("https://github.com/ShadowAmitendu") }
+            // Developer Section
+            Text(
+                text = "Developer",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            AboutInfoItem(
-                icon = Icons.Default.Language,
-                title = "Official Website",
-                subtitle = "shadowamitendu.github.io",
-                onClick = { uriHandler.openUri("https://shadowamitendu.github.io") }
-            )
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                ListItem(
+                    headlineContent = { Text("Created by") },
+                    supportingContent = { Text("Shadow Amitendu") },
+                    leadingContent = { Icon(Icons.Default.Person, contentDescription = null) },
+                    modifier = Modifier.clickable { uriHandler.openUri("https://github.com/ShadowAmitendu") }
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                ListItem(
+                    headlineContent = { Text("Official Website") },
+                    supportingContent = { Text("shadowamitendu.github.io") },
+                    leadingContent = { Icon(Icons.Default.Language, contentDescription = null) },
+                    modifier = Modifier.clickable { uriHandler.openUri("https://shadowamitendu.github.io") }
+                )
+            }
 
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            AboutSectionTitle("Project")
-            AboutInfoItem(
-                icon = Icons.Default.Code,
-                title = "Open Source",
-                subtitle = "View code on GitHub",
-                onClick = { uriHandler.openUri("https://github.com/ShadowAmitendu/Simple-Attendance") }
+            // Project Section
+            Text(
+                text = "Project",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            AboutInfoItem(
-                icon = Icons.Default.Star,
-                title = "Rate the App",
-                subtitle = "Support the project with a star",
-                onClick = { uriHandler.openUri("https://github.com/ShadowAmitendu/Simple-Attendance") }
-            )
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                ListItem(
+                    headlineContent = { Text("Open Source") },
+                    supportingContent = { Text("View code on GitHub") },
+                    leadingContent = { Icon(Icons.Default.Code, contentDescription = null) },
+                    modifier = Modifier.clickable { uriHandler.openUri("https://github.com/ShadowAmitendu/Simple-Attendance") }
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                ListItem(
+                    headlineContent = { Text("Rate the App") },
+                    supportingContent = { Text("Support the project with a star") },
+                    leadingContent = { Icon(Icons.Default.Star, contentDescription = null) },
+                    modifier = Modifier.clickable { uriHandler.openUri("https://github.com/ShadowAmitendu/Simple-Attendance") }
+                )
+            }
 
             Spacer(modifier = Modifier.height(32.dp))
-            
+
             Text(
                 text = "© 2026 Shadow Amitendu. All rights reserved.",
                 style = MaterialTheme.typography.labelSmall,
@@ -165,60 +190,6 @@ fun AboutScreen(onBack: () -> Unit) {
                     .fillMaxWidth()
                     .padding(bottom = 24.dp),
                 textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-fun AboutSectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
-fun AboutInfoItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        
-        Column(modifier = Modifier.padding(start = 16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
