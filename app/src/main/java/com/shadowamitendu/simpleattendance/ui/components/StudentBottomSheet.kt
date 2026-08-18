@@ -92,25 +92,52 @@ fun StudentBottomSheetContent(
     var isLeftCollege by remember { mutableStateOf(student?.isLeftCollege ?: false) }
     var leftCollegeReason by remember { mutableStateOf(student?.leftCollegeReason ?: "") }
     var isSaving by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var pendingCropUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var useFallbackCropDialog by remember { mutableStateOf(false) }
+
+    val systemCropLauncher = rememberLauncherForActivityResult(
+        contract = com.shadowamitendu.simpleattendance.util.SystemCropContract()
+    ) { croppedPath: String? ->
+        if (croppedPath != null) {
+            imageUri = croppedPath
+        }
+        pendingCropUri = null
+    }
+
+    fun startCropFlow(uri: android.net.Uri) {
+        pendingCropUri = uri
+        if (com.shadowamitendu.simpleattendance.util.ImageUtils.isSystemCropAvailable(context)) {
+            try {
+                systemCropLauncher.launch(com.shadowamitendu.simpleattendance.util.SystemCropInput(uri))
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                useFallbackCropDialog = true
+            }
+        } else {
+            useFallbackCropDialog = true
+        }
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            pendingCropUri = uri
+            startCropFlow(uri)
         }
     }
 
-    if (pendingCropUri != null) {
+    if (useFallbackCropDialog && pendingCropUri != null) {
         CropImageDialog(
             imageUri = pendingCropUri!!,
             onCropSuccess = { savedPath ->
                 imageUri = savedPath
                 pendingCropUri = null
+                useFallbackCropDialog = false
             },
             onDismiss = {
                 pendingCropUri = null
+                useFallbackCropDialog = false
             }
         )
     }
@@ -167,7 +194,7 @@ fun StudentBottomSheetContent(
                             } else {
                                 android.net.Uri.fromFile(File(imageUri!!))
                             }
-                            pendingCropUri = uri
+                            startCropFlow(uri)
                         } else {
                             launcher.launch("image/*")
                         }
@@ -229,7 +256,7 @@ fun StudentBottomSheetContent(
                         } else {
                             android.net.Uri.fromFile(File(imageUri!!))
                         }
-                        pendingCropUri = uri
+                        startCropFlow(uri)
                     }
                 ) {
                     Icon(

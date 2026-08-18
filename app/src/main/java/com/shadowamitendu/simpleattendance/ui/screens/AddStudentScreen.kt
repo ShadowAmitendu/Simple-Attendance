@@ -83,25 +83,51 @@ fun AddStudentScreen(
     var studentName by remember { mutableStateOf("") }
     var imageUriString by remember { mutableStateOf<String?>(null) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    var useFallbackCropDialog by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+
+    val systemCropLauncher = rememberLauncherForActivityResult(
+        contract = com.shadowamitendu.simpleattendance.util.SystemCropContract()
+    ) { croppedPath: String? ->
+        if (croppedPath != null) {
+            imageUriString = croppedPath
+        }
+        pendingCropUri = null
+    }
+
+    fun startCropFlow(uri: Uri) {
+        pendingCropUri = uri
+        if (com.shadowamitendu.simpleattendance.util.ImageUtils.isSystemCropAvailable(context)) {
+            try {
+                systemCropLauncher.launch(com.shadowamitendu.simpleattendance.util.SystemCropInput(uri))
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                useFallbackCropDialog = true
+            }
+        } else {
+            useFallbackCropDialog = true
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            pendingCropUri = uri
+            startCropFlow(uri)
         }
     }
 
-    if (pendingCropUri != null) {
+    if (useFallbackCropDialog && pendingCropUri != null) {
         CropImageDialog(
             imageUri = pendingCropUri!!,
             onCropSuccess = { savedPath ->
                 imageUriString = savedPath
                 pendingCropUri = null
+                useFallbackCropDialog = false
             },
             onDismiss = {
                 pendingCropUri = null
+                useFallbackCropDialog = false
             }
         )
     }
@@ -186,7 +212,7 @@ fun AddStudentScreen(
                                     } else {
                                         Uri.fromFile(File(imageUriString!!))
                                     }
-                                    pendingCropUri = uri
+                                    startCropFlow(uri)
                                 },
                                 shape = RoundedCornerShape(12.dp)
                             ) {

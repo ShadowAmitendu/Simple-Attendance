@@ -27,6 +27,21 @@ data class FaceFocusResult(
 object ImageUtils {
 
     /**
+     * Checks if the device has a system handler for cropping (Google Photos, Samsung Gallery, etc.).
+     */
+    fun isSystemCropAvailable(context: Context): Boolean {
+        return try {
+            val intent = android.content.Intent("com.android.camera.action.CROP").apply {
+                type = "image/*"
+            }
+            val list = context.packageManager.queryIntentActivities(intent, 0)
+            list.isNotEmpty()
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /**
      * Safely opens an InputStream for any URI type (content://, file://, or plain filesystem path).
      */
     fun openStream(context: Context, uri: Uri): InputStream? {
