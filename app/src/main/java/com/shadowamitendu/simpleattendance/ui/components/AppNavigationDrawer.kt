@@ -1,5 +1,6 @@
 package com.shadowamitendu.simpleattendance.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -15,10 +17,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
@@ -26,6 +30,15 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TableView
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,8 +54,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shadowamitendu.simpleattendance.ui.navigation.Screen
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,19 +69,25 @@ fun AppNavigationDrawer(
     drawerState: DrawerState,
     selectedDate: Date,
     currentRoute: String,
-    activeCourse: String = "All",
-    activeSection: String = "All",
     onNavigateToRoute: (String) -> Unit,
     onStartRollCall: () -> Unit = {},
     onExportPdf: () -> Unit = {},
     onExportCsv: () -> Unit = {},
     onImportCsv: () -> Unit = {},
-    onOpenClassSwitcher: () -> Unit = {},
     onRestartTour: () -> Unit = {},
+    onShowDatePicker: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val dateFormat = SimpleDateFormat("EEEE, MMMM dd", Locale.getDefault())
+    val shortDateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
+
+    val drawerItemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -73,276 +95,341 @@ fun AppNavigationDrawer(
             ModalDrawerSheet(
                 drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                 drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.width(320.dp)
+                modifier = Modifier.width(360.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(horizontal = 16.dp, vertical = 20.dp)
                         .verticalScroll(rememberScrollState())
+                        .padding(bottom = 24.dp)
                 ) {
-                    // ── Header ────────────────────────────────────────
+                    // ── 1. Drawer Header ──────────────────────────────
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 20.dp, top = 26.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Text(
+                            text = "SIMPLE ATTENDANCE",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.8.sp,
+                                fontSize = 14.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
                         Surface(
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onShowDatePicker()
+                            },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(CircleShape)
+                                .expressiveBounce(pressedScale = 0.92f)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.School,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                text = "Simple Attendance",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(top = 2.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(13.dp)
+                                    contentDescription = "Select Date",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(15.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = dateFormat.format(selectedDate),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    // ── Active Class Banner / Selector ────────────────
-                    Surface(
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onOpenClassSwitcher()
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Active Classroom",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(
-                                        alpha = 0.8f
-                                    )
-                                )
-                                Text(
-                                    text = if (activeCourse == "All" && activeSection == "All") "All Classes & Batches" else "$activeCourse • $activeSection",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = shortDateFormat.format(selectedDate),
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
-                            Text(
-                                text = "Switch",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
 
-                    // ── Navigation Section ────────────────────────────
+                    // ── 2. Attendance Section ─────────────────────────
                     Text(
-                        text = "Attendance & Actions",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "ATTENDANCE",
+                        style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 1.2.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(start = 28.dp, top = 16.dp, end = 28.dp, bottom = 8.dp)
                     )
 
                     val isAttendanceSelected = currentRoute == Screen.Attendance.route
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                        label = { Text("Daily Attendance") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isAttendanceSelected) Icons.Filled.Checklist else Icons.Outlined.Checklist,
+                                contentDescription = null
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Take Attendance",
+                                fontWeight = if (isAttendanceSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         selected = isAttendanceSelected,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onNavigateToRoute(Screen.Attendance.route)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
+                    val isRollCallSelected = currentRoute == Screen.RollCall.route
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                        label = { Text("Rapid Roll Call Mode") },
-                        selected = false,
+                        icon = {
+                            Icon(
+                                imageVector = if (isRollCallSelected) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Roll Call", fontWeight = FontWeight.Medium) },
+                        selected = isRollCallSelected,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onStartRollCall()
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
+                    )
+
+                    val isAddStudentSelected = currentRoute == Screen.AddStudent.route
+                    NavigationDrawerItem(
+                        icon = {
+                            Icon(
+                                imageVector = if (isAddStudentSelected) Icons.Filled.PersonAdd else Icons.Outlined.PersonAdd,
+                                contentDescription = null
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Add Student",
+                                fontWeight = if (isAddStudentSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        selected = isAddStudentSelected,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onNavigateToRoute(Screen.AddStudent.route)
+                        },
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
 
-                    // ── Data, Reports & Files ─────────────────────────
+                    // ── 3. Reports & Data Section ─────────────────────
                     Text(
-                        text = "Reports & Data",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "REPORTS & DATA",
+                        style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 1.2.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(start = 28.dp, top = 16.dp, end = 28.dp, bottom = 8.dp)
                     )
 
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
-                        label = { Text("Export PDF Report") },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.PictureAsPdf,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Export PDF", fontWeight = FontWeight.Medium) },
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onExportPdf()
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.TableView, contentDescription = null) },
-                        label = { Text("Export CSV / Excel") },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.TableView,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Export Excel / CSV", fontWeight = FontWeight.Medium) },
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onExportCsv()
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
-                        label = { Text("Import Students (CSV)") },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.UploadFile,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Import Students", fontWeight = FontWeight.Medium) },
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onImportCsv()
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
 
-                    // ── Settings & App ────────────────────────────────
+                    // ── 4. Settings & App Section ─────────────────────
                     Text(
-                        text = "Preferences & App",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "SETTINGS & APP",
+                        style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 1.2.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(start = 28.dp, top = 16.dp, end = 28.dp, bottom = 8.dp)
                     )
 
                     val isSettingsSelected = currentRoute == Screen.Settings.route
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("Settings & Backup") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isSettingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                contentDescription = null
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Settings",
+                                fontWeight = if (isSettingsSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         selected = isSettingsSelected,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onNavigateToRoute(Screen.Settings.route)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.HelpOutline, contentDescription = null) },
-                        label = { Text("Replay Tutorial Tour") },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("App Tour", fontWeight = FontWeight.Medium) },
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onRestartTour()
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     val isUpdatesSelected = currentRoute == Screen.Updates.route
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.Update, contentDescription = null) },
-                        label = { Text("Check Updates") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isUpdatesSelected) Icons.Filled.Update else Icons.Outlined.Update,
+                                contentDescription = null
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Updates",
+                                fontWeight = if (isUpdatesSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         selected = isUpdatesSelected,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onNavigateToRoute(Screen.Updates.route)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     val isAboutSelected = currentRoute == Screen.About.route
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                        label = { Text("About") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isAboutSelected) Icons.Filled.Info else Icons.Outlined.Info,
+                                contentDescription = null
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "About",
+                                fontWeight = if (isAboutSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         selected = isAboutSelected,
                         onClick = {
                             scope.launch { drawerState.close() }
                             onNavigateToRoute(Screen.About.route)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        shape = CircleShape,
+                        colors = drawerItemColors,
+                        modifier = Modifier
+                            .padding(NavigationDrawerItemDefaults.ItemPadding)
+                            .expressiveBounce(pressedScale = 0.98f)
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    // ── Footer ────────────────────────────────────────
-                    Text(
-                        text = "Simple Attendance v2.0.0",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, bottom = 8.dp)
-                    )
                 }
             }
         },

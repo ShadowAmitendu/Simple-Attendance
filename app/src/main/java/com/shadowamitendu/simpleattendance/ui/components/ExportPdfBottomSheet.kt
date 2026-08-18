@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Subject
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -24,6 +28,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,13 +65,15 @@ fun ExportPdfBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
-                .padding(bottom = 32.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
@@ -78,12 +86,13 @@ fun ExportPdfBottomSheet(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Export Attendance PDF",
-                    style = MaterialTheme.typography.headlineSmall
+                    text = "Export PDF",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             ExposedDropdownMenuBox(
                 expanded = expanded,
@@ -93,14 +102,22 @@ fun ExportPdfBottomSheet(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it },
-                    label = { Text("Subject / Class") },
+                    label = { Text("Subject (Optional)") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Subject,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, true),
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                     singleLine = true,
-                    placeholder = { Text("Enter or select subject") }
+                    shape = RoundedCornerShape(14.dp),
+                    placeholder = { Text("e.g. Mathematics, Science") }
                 )
 
                 if (subjects.isNotEmpty()) {
@@ -126,25 +143,38 @@ fun ExportPdfBottomSheet(
                 value = fileName,
                 onValueChange = { fileName = it },
                 label = { Text("File Name") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.expressiveBounce(pressedScale = 0.92f)
+                ) {
                     Text("Cancel")
                 }
-                Spacer(modifier = Modifier.padding(horizontal = 8.dp))
+                Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                 Button(
                     onClick = { onConfirm(fileName, subject) },
-                    enabled = fileName.isNotBlank()
+                    enabled = fileName.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.expressiveBounce(pressedScale = 0.92f)
                 ) {
-                    Text("Export Now")
+                    Text("Export PDF", fontWeight = FontWeight.Bold)
                 }
             }
         }

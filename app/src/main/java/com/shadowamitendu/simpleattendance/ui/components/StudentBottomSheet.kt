@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,21 +26,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material3.AlertDialog
+import androidx.core.net.toUri
+import java.io.File
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -64,21 +60,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.shadowamitendu.simpleattendance.data.StudentEntity
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudentBottomSheetContent(
     student: StudentEntity?,
-    defaultCourse: String = "All",
-    defaultBatch: String = "All",
-    defaultSection: String = "All",
     onDismiss: () -> Unit,
     onConfirm: (
         roll: String,
@@ -94,235 +86,37 @@ fun StudentBottomSheetContent(
         leftCollegeReason: String?
     ) -> Unit
 ) {
-    val context = LocalContext.current
     var roll by remember { mutableStateOf(student?.roll ?: "") }
     var name by remember { mutableStateOf(student?.name ?: "") }
     var imageUri by remember { mutableStateOf(student?.imageUri) }
-
-    var course by remember {
-        mutableStateOf(
-            student?.course ?: (if (defaultCourse == "All") "BCA" else defaultCourse)
-        )
-    }
-    var batch by remember {
-        mutableStateOf(
-            student?.batch ?: (if (defaultBatch == "All") "1st Year" else defaultBatch)
-        )
-    }
-    var section by remember {
-        mutableStateOf(
-            student?.section ?: (if (defaultSection == "All") "Section A" else defaultSection)
-        )
-    }
-
-    var phone by remember { mutableStateOf(student?.phone ?: "") }
-    var parentPhone by remember { mutableStateOf(student?.parentPhone ?: student?.phone ?: "") }
     var isLeftCollege by remember { mutableStateOf(student?.isLeftCollege ?: false) }
     var leftCollegeReason by remember { mutableStateOf(student?.leftCollegeReason ?: "") }
-
-    // Multi-number picker dialog state
-    var multiplePhoneOptions by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-
-    val contactPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val contactUri = result.data?.data
-            if (contactUri != null) {
-                try {
-                    val cursor = context.contentResolver.query(
-                        contactUri,
-                        arrayOf(
-                            android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.TYPE,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.LABEL
-                        ),
-                        null,
-                        null,
-                        null
-                    )
-                    cursor?.use { c ->
-                        if (c.moveToFirst()) {
-                            val idIdx =
-                                c.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-                            val nameIdx =
-                                c.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                            val numIdx =
-                                c.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
-
-                            if (name.isBlank() && nameIdx >= 0) {
-                                val contactName = c.getString(nameIdx)
-                                if (!contactName.isNullOrBlank()) {
-                                    name = contactName
-                                }
-                            }
-
-                            val contactId = if (idIdx >= 0) c.getString(idIdx) else null
-                            val extractedNumbers = mutableListOf<Pair<String, String>>()
-
-                            if (contactId != null) {
-                                val allNumbersCursor = context.contentResolver.query(
-                                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                                    arrayOf(
-                                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
-                                        android.provider.ContactsContract.CommonDataKinds.Phone.TYPE,
-                                        android.provider.ContactsContract.CommonDataKinds.Phone.LABEL
-                                    ),
-                                    "${android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
-                                    arrayOf(contactId),
-                                    null
-                                )
-                                allNumbersCursor?.use { ac ->
-                                    val numColumn =
-                                        ac.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
-                                    val typeColumn =
-                                        ac.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.TYPE)
-                                    val labelColumn =
-                                        ac.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.LABEL)
-
-                                    while (ac.moveToNext()) {
-                                        if (numColumn >= 0) {
-                                            val raw = ac.getString(numColumn)
-                                            if (!raw.isNullOrBlank()) {
-                                                val clean = raw.replace("[^0-9+]".toRegex(), "")
-                                                val type =
-                                                    if (typeColumn >= 0) ac.getInt(typeColumn) else android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
-                                                val label =
-                                                    if (labelColumn >= 0) ac.getString(labelColumn) else null
-                                                val typeLabel = when (type) {
-                                                    android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Mobile"
-                                                    android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Home"
-                                                    android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "Work"
-                                                    android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_OTHER -> "Other"
-                                                    android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> label
-                                                        ?: "Custom"
-
-                                                    else -> "Phone"
-                                                }
-                                                val finalNumber =
-                                                    if (clean.isNotBlank()) clean else raw
-                                                if (extractedNumbers.none { it.first == finalNumber }) {
-                                                    extractedNumbers.add(finalNumber to typeLabel)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // If multiple numbers found, prompt teacher to select which one!
-                            if (extractedNumbers.size > 1) {
-                                multiplePhoneOptions = extractedNumbers
-                            } else if (extractedNumbers.size == 1) {
-                                val single = extractedNumbers.first().first
-                                parentPhone = single
-                                phone = single
-                            } else if (numIdx >= 0) {
-                                val rawNum = c.getString(numIdx)
-                                if (!rawNum.isNullOrBlank()) {
-                                    val cleaned = rawNum.replace("[^0-9+]".toRegex(), "")
-                                    parentPhone = if (cleaned.isNotBlank()) cleaned else rawNum
-                                    phone = parentPhone
-                                }
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    // Fallback
-                }
-            }
-        }
-    }
+    var isSaving by remember { mutableStateOf(false) }
+    var pendingCropUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            imageUri = uri.toString()
+            pendingCropUri = uri
         }
+    }
+
+    if (pendingCropUri != null) {
+        CropImageDialog(
+            imageUri = pendingCropUri!!,
+            onCropSuccess = { savedPath ->
+                imageUri = savedPath
+                pendingCropUri = null
+            },
+            onDismiss = {
+                pendingCropUri = null
+            }
+        )
     }
 
     val isEditMode = student != null
     val isFormValid = roll.isNotBlank() && name.isNotBlank()
-
-    // ── Multi-Phone Selection Dialog ──────────────────────────────────────
-    multiplePhoneOptions?.let { options ->
-        AlertDialog(
-            onDismissRequest = { multiplePhoneOptions = null },
-            icon = {
-                Icon(
-                    Icons.Default.Phone,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    text = "Select Phone Number",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Found ${options.size} numbers for this contact. Choose one to assign:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    options.forEach { (number, label) ->
-                        Surface(
-                            onClick = {
-                                parentPhone = number
-                                phone = number
-                                multiplePhoneOptions = null
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                            ) {
-                                Column {
-                                    Text(
-                                        text = number,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = "Select",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { multiplePhoneOptions = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 
     Column(
         modifier = Modifier
@@ -366,7 +160,18 @@ fun StudentBottomSheetContent(
                 modifier = Modifier
                     .size(94.dp)
                     .clip(CircleShape)
-                    .clickable { launcher.launch("image/*") }
+                    .clickable {
+                        if (imageUri != null) {
+                            val uri = if (imageUri!!.startsWith("content://") || imageUri!!.startsWith("file://")) {
+                                imageUri!!.toUri()
+                            } else {
+                                android.net.Uri.fromFile(File(imageUri!!))
+                            }
+                            pendingCropUri = uri
+                        } else {
+                            launcher.launch("image/*")
+                        }
+                    }
             ) {
                 if (imageUri != null) {
                     AsyncImage(
@@ -388,39 +193,78 @@ fun StudentBottomSheetContent(
             }
 
             // Camera Badge
-            FilledIconButton(
-                onClick = { launcher.launch("image/*") },
+            Surface(
                 shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
+                tonalElevation = 2.dp,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(34.dp)
                     .align(Alignment.BottomEnd)
-                    .shadow(4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .clickable { launcher.launch("image/*") }
             ) {
-                Icon(
-                    imageVector = if (imageUri != null) Icons.Default.Edit else Icons.Default.CameraAlt,
-                    contentDescription = "Pick Photo",
-                    modifier = Modifier.size(16.dp)
-                )
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        imageVector = if (imageUri != null) Icons.Default.Edit else Icons.Default.CameraAlt,
+                        contentDescription = "Pick Photo",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
 
         if (imageUri != null) {
-            Spacer(modifier = Modifier.height(2.dp))
-            TextButton(
-                onClick = { imageUri = null },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Remove Photo", style = MaterialTheme.typography.labelSmall)
+                TextButton(
+                    onClick = {
+                        val uri = if (imageUri!!.startsWith("content://") || imageUri!!.startsWith("file://")) {
+                            imageUri!!.toUri()
+                        } else {
+                            android.net.Uri.fromFile(File(imageUri!!))
+                        }
+                        pendingCropUri = uri
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.Crop,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Crop", style = MaterialTheme.typography.labelSmall)
+                }
+
+                TextButton(
+                    onClick = { launcher.launch("image/*") }
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Change", style = MaterialTheme.typography.labelSmall)
+                }
+
+                TextButton(
+                    onClick = { imageUri = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Remove", style = MaterialTheme.typography.labelSmall)
+                }
             }
         } else {
             Spacer(modifier = Modifier.height(14.dp))
@@ -457,7 +301,7 @@ fun StudentBottomSheetContent(
                         )
                     }
                     Text(
-                        text = "Identity",
+                        text = "Student Info",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -468,7 +312,7 @@ fun StudentBottomSheetContent(
                 OutlinedTextField(
                     value = roll,
                     onValueChange = { roll = it },
-                    label = { Text("Roll Number *") },
+                    label = { Text("Roll Number") },
                     placeholder = { Text("e.g. 101, CS-24") },
                     leadingIcon = {
                         Icon(
@@ -487,7 +331,7 @@ fun StudentBottomSheetContent(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Full Name *") },
+                    label = { Text("Full Name") },
                     placeholder = { Text("e.g. John Doe") },
                     leadingIcon = {
                         Icon(
@@ -504,231 +348,75 @@ fun StudentBottomSheetContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (isEditMode) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        // ── 4. Classroom Organization ─────────────────────────────────
-        OutlinedCard(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            // ── 4. Enrollment Status (Edit mode only) ──────────────────
+            OutlinedCard(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = if (isLeftCollege) MaterialTheme.colorScheme.errorContainer.copy(
+                        alpha = 0.2f
+                    ) else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(26.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.School,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                    }
-                    Text(
-                        text = "Classroom",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                // Course
-                OutlinedTextField(
-                    value = course,
-                    onValueChange = { course = it },
-                    label = { Text("Class / Course") },
-                    placeholder = { Text("e.g. BCA, Grade 10") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Section
-                OutlinedTextField(
-                    value = section,
-                    onValueChange = { section = it },
-                    label = { Text("Section") },
-                    placeholder = { Text("e.g. Section A") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ── 5. Contact (Optional) ─────────────────────────────────────
-        OutlinedCard(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.outlinedCardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        modifier = Modifier.size(26.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Call,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(4.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Contact (Optional)",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "For WhatsApp reports & direct calls",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = parentPhone,
-                    onValueChange = {
-                        parentPhone = it
-                        phone = it
-                    },
-                    label = { Text("Phone Number") },
-                    placeholder = { Text("Type number or tap contacts") },
-                    leadingIcon = {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Chat,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        FilledIconButton(
-                            onClick = {
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_PICK,
-                                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
-                                )
-                                contactPickerLauncher.launch(intent)
-                            },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                            ),
-                            modifier = Modifier
-                                .padding(end = 4.dp)
-                                .size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Contacts,
-                                contentDescription = "Pick from Contacts",
-                                modifier = Modifier.size(18.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Left College",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLeftCollege) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Excludes student from daily attendance",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ── 6. Enrollment Status ──────────────────────────────────────
-        OutlinedCard(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.outlinedCardColors(
-                containerColor = if (isLeftCollege) MaterialTheme.colorScheme.errorContainer.copy(
-                    alpha = 0.2f
-                ) else MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Left College",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isLeftCollege) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Excludes student from daily attendance",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Switch(
+                            checked = isLeftCollege,
+                            onCheckedChange = { isLeftCollege = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.error,
+                                checkedTrackColor = MaterialTheme.colorScheme.errorContainer
+                            )
                         )
                     }
-                    Switch(
-                        checked = isLeftCollege,
-                        onCheckedChange = { isLeftCollege = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.error,
-                            checkedTrackColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    )
-                }
 
-                AnimatedVisibility(
-                    visible = isLeftCollege,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    OutlinedTextField(
-                        value = leftCollegeReason,
-                        onValueChange = { leftCollegeReason = it },
-                        label = { Text("Reason (Optional)") },
-                        placeholder = { Text("e.g. Transferred") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    AnimatedVisibility(
+                        visible = isLeftCollege,
+                        enter = expandVertically(animationSpec = androidx.compose.animation.core.tween(500)) + fadeIn(animationSpec = androidx.compose.animation.core.tween(500)),
+                        exit = shrinkVertically(animationSpec = androidx.compose.animation.core.tween(200)) + fadeOut(animationSpec = androidx.compose.animation.core.tween(200))
+                    ) {
+                        OutlinedTextField(
+                            value = leftCollegeReason,
+                            onValueChange = { leftCollegeReason = it },
+                            label = { Text("Reason (Optional)") },
+                            placeholder = { Text("e.g. Transferred") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // ── 7. Action Buttons ─────────────────────────────────────────
+        // ── 5. Action Buttons ─────────────────────────────────────────
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -741,38 +429,54 @@ fun StudentBottomSheetContent(
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
+                    .expressiveBounce(pressedScale = 0.92f)
             ) {
                 Text("Cancel", fontWeight = FontWeight.SemiBold)
             }
 
             Button(
                 onClick = {
-                    if (isFormValid) {
+                    if (isFormValid && !isSaving) {
+                        isSaving = true
                         onConfirm(
                             roll.trim(),
                             name.trim(),
                             imageUri,
-                            course.trim().ifEmpty { "General" },
-                            batch.trim().ifEmpty { "General" },
-                            section.trim().ifEmpty { "Section A" },
-                            phone.trim().ifEmpty { null },
-                            parentPhone.trim().ifEmpty { null },
-                            null,
+                            student?.course ?: "General",
+                            student?.batch ?: "General",
+                            student?.section ?: "General",
+                            student?.phone,
+                            student?.parentPhone,
+                            student?.email,
                             isLeftCollege,
                             if (isLeftCollege) leftCollegeReason.trim().ifEmpty { null } else null
                         )
                     }
                 },
-                enabled = isFormValid,
+                enabled = isFormValid && !isSaving,
                 shape = CircleShape,
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
+                    .expressiveBounce(pressedScale = 0.92f)
             ) {
-                Text(
-                    text = if (isEditMode) "Save Changes" else "Add Student",
-                    fontWeight = FontWeight.Bold
-                )
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.5.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isEditMode) "Saving..." else "Adding...",
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text(
+                        text = if (isEditMode) "Save Changes" else "Add Student",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

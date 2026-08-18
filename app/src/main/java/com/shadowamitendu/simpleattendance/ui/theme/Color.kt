@@ -2,7 +2,73 @@ package com.shadowamitendu.simpleattendance.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ─── Material Design 3 Official Green Theme Palette ──────────────────
+// ─── Material You Theme Preset Enum ──────────────────────────────────
+
+enum class AppThemePreset(
+    val id: String,
+    val displayName: String,
+    val primaryColor: Color,
+    val secondaryColor: Color,
+    val containerColor: Color
+) {
+    EMERALD(
+        id = "emerald",
+        displayName = "Emerald",
+        primaryColor = Color(0xFF78DC77),
+        secondaryColor = Color(0xFFB9CCB4),
+        containerColor = Color(0xFF005313)
+    ),
+    SAPPHIRE(
+        id = "sapphire",
+        displayName = "Sapphire",
+        primaryColor = Color(0xFFA8C7FA),
+        secondaryColor = Color(0xFFBEC6DC),
+        containerColor = Color(0xFF0842A0)
+    ),
+    AMETHYST(
+        id = "amethyst",
+        displayName = "Amethyst",
+        primaryColor = Color(0xFFD0BCFF),
+        secondaryColor = Color(0xFFCCC2DC),
+        containerColor = Color(0xFF4F378B)
+    ),
+    CORAL(
+        id = "coral",
+        displayName = "Coral",
+        primaryColor = Color(0xFFFFB4AB),
+        secondaryColor = Color(0xFFE7BDB8),
+        containerColor = Color(0xFF690005)
+    ),
+    AMBER(
+        id = "amber",
+        displayName = "Amber",
+        primaryColor = Color(0xFFF5BD6C),
+        secondaryColor = Color(0xFFD7C3A0),
+        containerColor = Color(0xFF5C3E00)
+    ),
+    TEAL(
+        id = "teal",
+        displayName = "Teal",
+        primaryColor = Color(0xFF80D8DA),
+        secondaryColor = Color(0xFFB1CBCB),
+        containerColor = Color(0xFF004F53)
+    ),
+    ROSE(
+        id = "rose",
+        displayName = "Rose",
+        primaryColor = Color(0xFFFFB1C8),
+        secondaryColor = Color(0xFFE2BDC6),
+        containerColor = Color(0xFF650033)
+    );
+
+    companion object {
+        fun fromId(id: String?): AppThemePreset {
+            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: EMERALD
+        }
+    }
+}
+
+// ─── Default Green Theme Palette ──────────────────────────────────────
 
 // Light Scheme (Material 3 Green)
 val PrimaryLight = Color(0xFF006E1C)
@@ -77,7 +143,6 @@ val SurfaceContainerHighDark = Color(0xFF272C25)
 val SurfaceContainerHighestDark = Color(0xFF323630)
 
 // ─── Attendance Semantic Status Colors ────────────────────────────────
-// Present (Emerald Green)
 val PresentGreen = Color(0xFF16A34A)
 val PresentContainerLight = Color(0xFFDCFCE7)
 val OnPresentContainerLight = Color(0xFF15803D)
@@ -85,7 +150,6 @@ val PresentGreenDark = Color(0xFF4ADE80)
 val PresentContainerDark = Color(0xFF052E16)
 val OnPresentContainerDark = Color(0xFF86EFAC)
 
-// Absent (Crimson Red)
 val AbsentRed = Color(0xFFBA1A1A)
 val AbsentContainerLight = Color(0xFFFFDAD6)
 val OnAbsentContainerLight = Color(0xFF93000A)
@@ -93,7 +157,6 @@ val AbsentRedDark = Color(0xFFFFB4AB)
 val AbsentContainerDark = Color(0xFF93000A)
 val OnAbsentContainerDark = Color(0xFFFFDAD6)
 
-// Left Early (Warm Sunburst Amber)
 val LeftAmber = Color(0xFFD97706)
 val LeftContainerLight = Color(0xFFFEF3C7)
 val OnLeftContainerLight = Color(0xFFB45309)

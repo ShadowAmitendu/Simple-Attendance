@@ -17,18 +17,40 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +68,7 @@ import androidx.navigation.compose.rememberNavController
 import com.shadowamitendu.simpleattendance.data.AppDatabase
 import com.shadowamitendu.simpleattendance.data.StudentRepository
 import com.shadowamitendu.simpleattendance.ui.components.AppNavigationDrawer
-import com.shadowamitendu.simpleattendance.ui.components.ClassSwitcherSheet
-import com.shadowamitendu.simpleattendance.ui.components.PostImportClassDialog
+import com.shadowamitendu.simpleattendance.ui.components.ExportPdfBottomSheet
 import com.shadowamitendu.simpleattendance.ui.navigation.AppNavGraph
 import com.shadowamitendu.simpleattendance.ui.navigation.Screen
 import com.shadowamitendu.simpleattendance.ui.theme.SimpleAttendanceTheme
@@ -90,7 +111,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 if (uris.isNotEmpty()) {
-                    viewModel.stageMultipleCsvImports(uris, contentResolver) { _, message ->
+                    viewModel.importMultipleCsvFiles(uris, contentResolver) { _, message ->
                         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -158,90 +179,67 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            val forceDarkMode by viewModel.forceDarkMode.collectAsState()
+            val themeMode by viewModel.themeMode.collectAsState()
             val dynamicColor by viewModel.dynamicColor.collectAsState()
+            val themePreset by viewModel.themePreset.collectAsState()
+            val amoledMode by viewModel.amoledMode.collectAsState()
+
+            val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val isDark = when (themeMode) {
+                com.shadowamitendu.simpleattendance.ui.theme.ThemeMode.SYSTEM -> isSystemDark
+                com.shadowamitendu.simpleattendance.ui.theme.ThemeMode.LIGHT -> false
+                com.shadowamitendu.simpleattendance.ui.theme.ThemeMode.DARK -> true
+            }
+
             SimpleAttendanceTheme(
-                darkTheme = forceDarkMode || isSystemInDarkTheme(),
-                dynamicColor = dynamicColor
+                darkTheme = isDark,
+                dynamicColor = dynamicColor,
+                themePreset = themePreset,
+                amoledMode = amoledMode
             ) {
-                if (isUnlocked) {
-                    val navController = rememberNavController()
-                    val navBackStackEntry by navController.currentBackStackEntryAsState()
-                    val currentRoute =
-                        navBackStackEntry?.destination?.route ?: Screen.Attendance.route
-                    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-                    val scope = rememberCoroutineScope()
-                    val selectedDate by viewModel.selectedDate.collectAsState()
-                    var showClassSwitcherSheet by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    if (isUnlocked) {
+                        val navController = rememberNavController()
+                        val navBackStackEntry by navController.currentBackStackEntryAsState()
+                        val currentRoute =
+                            navBackStackEntry?.destination?.route ?: Screen.Attendance.route
+                        val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                        val scope = rememberCoroutineScope()
+                        val selectedDate by viewModel.selectedDate.collectAsState()
+                        val subjects by viewModel.subjects.collectAsState()
 
-                    BackHandler(drawerState.isOpen) {
-                        scope.launch { drawerState.close() }
-                    }
+                        var showDrawerExportPdfSheet by remember { mutableStateOf(false) }
+                        val drawerExportSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-                    val selectedCourse by viewModel.selectedCourse.collectAsState()
-                    val selectedSection by viewModel.selectedSection.collectAsState()
-                    val pendingImportStudents by viewModel.pendingImportStudents.collectAsState()
-
-                    AppNavigationDrawer(
-                        drawerState = drawerState,
-                        selectedDate = selectedDate,
-                        currentRoute = currentRoute,
-                        activeCourse = selectedCourse,
-                        activeSection = selectedSection,
-                        onNavigateToRoute = { route ->
-                            if (currentRoute != route) {
-                                navController.navigate(route) {
-                                    popUpTo(Screen.Attendance.route) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        },
-                        onStartRollCall = {
-                            navController.navigate(Screen.RollCall.route)
-                        },
-                        onExportPdf = {
-                            exportPdfDirectly(
-                                requestedFileName = "Attendance_${dateFormatForFile.format(viewModel.selectedDate.value)}",
-                                subject = ""
-                            )
-                        },
-                        onExportCsv = {
-                            csvExporterLauncher.launch(
-                                "Attendance_${
-                                    dateFormatForFile.format(
-                                        viewModel.selectedDate.value
-                                    )
-                                }.csv"
-                            )
-                        },
-                        onImportCsv = { openCsvPicker() },
-                        onOpenClassSwitcher = {
-                            showClassSwitcherSheet = true
-                        },
-                        onRestartTour = {
-                            viewModel.restartOnboarding()
-                            if (currentRoute != Screen.Attendance.route) {
-                                navController.navigate(Screen.Attendance.route)
-                            }
+                        BackHandler(drawerState.isOpen) {
+                            scope.launch { drawerState.close() }
                         }
-                    ) {
-                        AppNavGraph(
-                            navController = navController,
-                            viewModel = viewModel,
-                            onImportClick = { openCsvPicker() },
-                            onExportPdfClick = { fileName, subject, primary, secondary, error ->
-                                pendingPrimaryColor = primary
-                                pendingSecondaryColor = secondary
-                                pendingErrorColor = error
-                                if (subject.isNotBlank()) {
-                                    viewModel.addSubject(subject)
+
+                        AppNavigationDrawer(
+                            drawerState = drawerState,
+                            selectedDate = selectedDate,
+                            currentRoute = currentRoute,
+                            onNavigateToRoute = { route ->
+                                if (currentRoute != route) {
+                                    navController.navigate(route) {
+                                        popUpTo(Screen.Attendance.route) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
-                                exportPdfDirectly(fileName, subject)
                             },
-                            onExportCsvClick = {
+                            onStartRollCall = {
+                                navController.navigate(Screen.RollCall.route)
+                            },
+                            onExportPdf = {
+                                showDrawerExportPdfSheet = true
+                            },
+                            onExportCsv = {
                                 csvExporterLauncher.launch(
                                     "Attendance_${
                                         dateFormatForFile.format(
@@ -250,92 +248,162 @@ class MainActivity : FragmentActivity() {
                                     }.csv"
                                 )
                             },
-                            onExportBackupClick = {
-                                backupExportLauncher.launch(
-                                    "SimpleAttendance_Backup_${
-                                        dateFormatForFile.format(
-                                            Date()
-                                        )
-                                    }.json"
-                                )
-                            },
-                            onRestoreBackupClick = {
-                                backupRestoreLauncher.launch(arrayOf("application/json", "text/*"))
-                            },
-                            onShowDatePicker = { showDatePicker = true },
-                            onOpenDrawer = { scope.launch { drawerState.open() } }
-                        )
-                    }
-
-                    // Compose DatePickerDialog
-                    if (showDatePicker) {
-                        val datePickerState = rememberDatePickerState(
-                            initialSelectedDateMillis = viewModel.selectedDate.value.time
-                        )
-                        DatePickerDialog(
-                            onDismissRequest = { showDatePicker = false },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    datePickerState.selectedDateMillis?.let {
-                                        viewModel.onDateSelected(Date(it))
-                                    }
-                                    showDatePicker = false
-                                }) {
-                                    Text("OK")
+                            onImportCsv = { openCsvPicker() },
+                            onRestartTour = {
+                                viewModel.restartOnboarding()
+                                if (currentRoute != Screen.Attendance.route) {
+                                    navController.navigate(Screen.Attendance.route)
                                 }
                             },
-                            dismissButton = {
-                                TextButton(onClick = { showDatePicker = false }) {
-                                    Text("Cancel")
-                                }
+                            onShowDatePicker = {
+                                scope.launch { drawerState.close() }
+                                showDatePicker = true
                             }
                         ) {
-                            DatePicker(state = datePickerState)
+                            AppNavGraph(
+                                navController = navController,
+                                viewModel = viewModel,
+                                onImportClick = { openCsvPicker() },
+                                onExportPdfClick = { fileName, subject, primary, secondary, error ->
+                                    pendingPrimaryColor = primary
+                                    pendingSecondaryColor = secondary
+                                    pendingErrorColor = error
+                                    if (subject.isNotBlank()) {
+                                        viewModel.addSubject(subject)
+                                    }
+                                    exportPdfDirectly(fileName, subject)
+                                },
+                                onExportCsvClick = {
+                                    csvExporterLauncher.launch(
+                                        "Attendance_${
+                                            dateFormatForFile.format(
+                                                viewModel.selectedDate.value
+                                            )
+                                        }.csv"
+                                    )
+                                },
+                                onExportBackupClick = {
+                                    backupExportLauncher.launch(
+                                        "SimpleAttendance_Backup_${
+                                            dateFormatForFile.format(
+                                                Date()
+                                            )
+                                        }.json"
+                                    )
+                                },
+                                onRestoreBackupClick = {
+                                    backupRestoreLauncher.launch(arrayOf("application/json", "text/*"))
+                                },
+                                onShowDatePicker = { showDatePicker = true },
+                                onOpenDrawer = { scope.launch { drawerState.open() } }
+                            )
                         }
-                    }
 
-                    if (showClassSwitcherSheet) {
-                        ClassSwitcherSheet(
-                            viewModel = viewModel,
-                            onDismiss = { showClassSwitcherSheet = false }
-                        )
-                    }
-
-                    pendingImportStudents?.let { studentsList ->
-                        val currentList by viewModel.students.collectAsState()
-                        PostImportClassDialog(
-                            studentCount = studentsList.size,
-                            initialCourse = studentsList.firstOrNull()?.course?.takeIf { it != "General" }
-                                ?: "",
-                            initialSection = studentsList.firstOrNull()?.section?.takeIf { it != "Section A" }
-                                ?: "",
-                            hasExistingStudents = currentList.isNotEmpty(),
-                            onConfirm = { className, sectionName, replaceExisting ->
-                                viewModel.applyPendingImportWithClass(
-                                    className,
-                                    sectionName,
-                                    replaceExisting
-                                ) { _, message ->
-                                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT)
-                                        .show()
+                        // Compose DatePickerDialog
+                        if (showDatePicker) {
+                            val datePickerState = rememberDatePickerState(
+                                initialSelectedDateMillis = viewModel.selectedDate.value.time
+                            )
+                            DatePickerDialog(
+                                onDismissRequest = { showDatePicker = false },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        datePickerState.selectedDateMillis?.let {
+                                            viewModel.onDateSelected(Date(it))
+                                        }
+                                        showDatePicker = false
+                                    }) {
+                                        Text("OK")
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showDatePicker = false }) {
+                                        Text("Cancel")
+                                    }
                                 }
-                            },
-                            onSkip = { replaceExisting ->
-                                viewModel.skipPendingImportClassroom(replaceExisting) { _, message ->
-                                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT)
-                                        .show()
-                                }
-                            },
-                            onDismiss = {
-                                viewModel.dismissPendingImport()
+                            ) {
+                                DatePicker(state = datePickerState)
                             }
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = androidx.compose.ui.Alignment.Center
-                    ) {
+                        }
+
+                        // Export PDF Bottom Sheet (triggered from Drawer)
+                        if (showDrawerExportPdfSheet) {
+                            ExportPdfBottomSheet(
+                                initialFileName = "Attendance_${dateFormatForFile.format(selectedDate)}",
+                                subjects = subjects,
+                                sheetState = drawerExportSheetState,
+                                onDismiss = { showDrawerExportPdfSheet = false },
+                                onConfirm = { fileName, subject ->
+                                    if (subject.isNotBlank()) {
+                                        viewModel.addSubject(subject)
+                                    }
+                                    exportPdfDirectly(fileName, subject)
+                                    showDrawerExportPdfSheet = false
+                                }
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(96.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Fingerprint,
+                                            contentDescription = "Fingerprint",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(52.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    text = "Simple Attendance",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Locked with Fingerprint Security",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(32.dp))
+                                Button(
+                                    onClick = { showBiometricPrompt() },
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(52.dp)
+                                        .expressiveBounce(pressedScale = 0.94f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Fingerprint,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Unlock with Fingerprint",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -354,16 +422,18 @@ class MainActivity : FragmentActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    if (errorCode == BiometricPrompt.ERROR_USER_CANCELED || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
-                        finish()
-                    }
+                    // Keep isUnlocked = false so the user can tap the "Unlock with Fingerprint" button to re-trigger prompt
                 }
             })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Simple Attendance")
-            .setSubtitle("Authenticate to access your records")
-            .setNegativeButtonText("Close App")
+            .setSubtitle("Scan fingerprint to unlock")
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK
+            )
+            .setNegativeButtonText("Cancel")
             .build()
 
         biometricPrompt.authenticate(promptInfo)
@@ -392,7 +462,11 @@ class MainActivity : FragmentActivity() {
             } else {
                 requestedFileName
             }
-            if (subject.isNotBlank()) "${baseName}_$subject.pdf" else "$baseName.pdf"
+            if (subject.isNotBlank() && !baseName.contains(subject, ignoreCase = true)) {
+                "${baseName}_$subject.pdf"
+            } else {
+                "$baseName.pdf"
+            }
         } else {
             if (subject.isNotBlank()) "Attendance_${subject}_$dateString.pdf" else "Attendance_$dateString.pdf"
         }

@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shadowamitendu.simpleattendance.data.AttendanceRecordEntity
 import com.shadowamitendu.simpleattendance.data.AttendanceStatus
-import com.shadowamitendu.simpleattendance.data.ClassGroupEntity
 import com.shadowamitendu.simpleattendance.data.StudentAnalytics
 import com.shadowamitendu.simpleattendance.data.StudentEntity
 import com.shadowamitendu.simpleattendance.data.StudentRepository
@@ -58,61 +57,10 @@ class MainViewModel(
         repository.getAllRecordsFlow()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allClassGroups: StateFlow<List<ClassGroupEntity>> = repository.getAllGroupsFlow()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    // ── Class / Batch / Section Filter States ─────────────────────────
-    private val _selectedCourse =
-        MutableStateFlow(prefs.getString("selected_course", "All") ?: "All")
-    val selectedCourse: StateFlow<String> = _selectedCourse.asStateFlow()
-
-    private val _selectedBatch = MutableStateFlow(prefs.getString("selected_batch", "All") ?: "All")
-    val selectedBatch: StateFlow<String> = _selectedBatch.asStateFlow()
-
-    private val _selectedSection =
-        MutableStateFlow(prefs.getString("selected_section", "All") ?: "All")
-    val selectedSection: StateFlow<String> = _selectedSection.asStateFlow()
-
-    val availableCourses: StateFlow<List<String>> =
-        combine(students, allClassGroups) { sList, gList ->
-            val fromStudents = sList.map { it.course }
-            val fromGroups = gList.map { it.courseName }
-            val distinct =
-                (fromStudents + fromGroups).filter { it.isNotBlank() && it != "All" }.distinct()
-                    .sorted()
-            listOf("All") + distinct
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("All"))
-
-    val availableBatches: StateFlow<List<String>> =
-        combine(students, allClassGroups, _selectedCourse) { sList, gList, course ->
-            val fromStudents =
-                sList.filter { course == "All" || it.course == course }.map { it.batch }
-            val fromGroups =
-                gList.filter { course == "All" || it.courseName == course }.map { it.batchName }
-            val distinct =
-                (fromStudents + fromGroups).filter { it.isNotBlank() && it != "All" }.distinct()
-                    .sorted()
-            listOf("All") + distinct
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("All"))
-
-    val availableSections: StateFlow<List<String>> =
-        combine(
-            students,
-            allClassGroups,
-            _selectedCourse,
-            _selectedBatch
-        ) { sList, gList, course, batch ->
-            val fromStudents = sList.filter {
-                (course == "All" || it.course == course) && (batch == "All" || it.batch == batch)
-            }.map { it.section }
-            val fromGroups = gList.filter {
-                (course == "All" || it.courseName == course) && (batch == "All" || it.batchName == batch)
-            }.map { it.sectionName }
-            val distinct =
-                (fromStudents + fromGroups).filter { it.isNotBlank() && it != "All" }.distinct()
-                    .sorted()
-            listOf("All") + distinct
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("All"))
+    // Dummy StateFlows for backward compatibility with existing screen references
+    val selectedCourse: StateFlow<String> = MutableStateFlow("All").asStateFlow()
+    val selectedBatch: StateFlow<String> = MutableStateFlow("All").asStateFlow()
+    val selectedSection: StateFlow<String> = MutableStateFlow("All").asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -143,48 +91,27 @@ class MainViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    private val activeGroupFilter =
-        combine(_selectedCourse, _selectedBatch, _selectedSection) { c, b, s ->
-            Triple(c, b, s)
-        }
-
     val filteredStudents: StateFlow<List<StudentEntity>> =
         combine(
             students,
             _searchQuery,
             _currentFilter,
-            activeGroupFilter,
             studentAnalytics
-        ) { list, query, filter, group, analyticsMap ->
-            val (course, batch, section) = group
+        ) { list, query, filter, analyticsMap ->
             var result = list
-
-            // Course filter
-            if (course != "All") {
-                result = result.filter { it.course.equals(course, ignoreCase = true) }
-            }
-            // Batch filter
-            if (batch != "All") {
-                result = result.filter { it.batch.equals(batch, ignoreCase = true) }
-            }
-            // Section filter
-            if (section != "All") {
-                result = result.filter { it.section.equals(section, ignoreCase = true) }
-            }
 
             // Search query filter
             val trimmed = query.trim()
             if (trimmed.isNotEmpty()) {
                 result = result.filter {
                     it.name.contains(trimmed, ignoreCase = true) ||
-                            it.roll.contains(trimmed, ignoreCase = true) ||
-                            it.section.contains(trimmed, ignoreCase = true)
+                            it.roll.contains(trimmed, ignoreCase = true)
                 }
             }
 
             // Status / Defaulter filter
             when (filter) {
-                AttendanceFilter.ALL -> result.filter { !it.isLeftCollege }
+                AttendanceFilter.ALL -> result
                 AttendanceFilter.DEFAULTERS -> result.filter {
                     !it.isLeftCollege && (analyticsMap[it.roll]?.isDefaulter(_defaulterThreshold.value) == true)
                 }
@@ -227,10 +154,27 @@ class MainViewModel(
     private val _showOnboarding = MutableStateFlow(false)
     val showOnboarding = _showOnboarding.asStateFlow()
 
-    private val _pendingImportStudents = MutableStateFlow<List<StudentEntity>?>(null)
-    val pendingImportStudents = _pendingImportStudents.asStateFlow()
-
     // Settings
+    private val _themeMode = MutableStateFlow(
+        com.shadowamitendu.simpleattendance.ui.theme.ThemeMode.fromId(
+            prefs.getString("theme_mode", com.shadowamitendu.simpleattendance.ui.theme.ThemeMode.SYSTEM.id)
+        )
+    )
+    val themeMode: StateFlow<com.shadowamitendu.simpleattendance.ui.theme.ThemeMode> = _themeMode.asStateFlow()
+
+    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", false))
+    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
+
+    private val _amoledMode = MutableStateFlow(prefs.getBoolean("amoled_mode", false))
+    val amoledMode: StateFlow<Boolean> = _amoledMode.asStateFlow()
+
+    private val _themePreset = MutableStateFlow(
+        com.shadowamitendu.simpleattendance.ui.theme.AppThemePreset.fromId(
+            prefs.getString("theme_preset", com.shadowamitendu.simpleattendance.ui.theme.AppThemePreset.EMERALD.id)
+        )
+    )
+    val themePreset: StateFlow<com.shadowamitendu.simpleattendance.ui.theme.AppThemePreset> = _themePreset.asStateFlow()
+
     private val _showProfilePictures =
         MutableStateFlow(prefs.getBoolean("show_profile_pictures", true))
     val showProfilePictures = _showProfilePictures.asStateFlow()
@@ -238,12 +182,6 @@ class MainViewModel(
     private val _clearSelectionAfterAction =
         MutableStateFlow(prefs.getBoolean("clear_selection", true))
     val clearSelectionAfterAction = _clearSelectionAfterAction.asStateFlow()
-
-    private val _forceDarkMode = MutableStateFlow(prefs.getBoolean("force_dark_mode", false))
-    val forceDarkMode = _forceDarkMode.asStateFlow()
-
-    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color", false))
-    val dynamicColor = _dynamicColor.asStateFlow()
 
     private val _isBiometricEnabled = MutableStateFlow(prefs.getBoolean("biometric_enabled", false))
     val isBiometricEnabled = _isBiometricEnabled.asStateFlow()
@@ -267,87 +205,34 @@ class MainViewModel(
         }.launchIn(viewModelScope)
     }
 
-    fun setSelectedGroup(course: String, batch: String, section: String) {
-        _selectedCourse.value = course
-        _selectedBatch.value = batch
-        _selectedSection.value = section
+    fun setThemeMode(mode: com.shadowamitendu.simpleattendance.ui.theme.ThemeMode) {
+        _themeMode.value = mode
+        prefs.edit().putString("theme_mode", mode.id).apply()
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        _dynamicColor.value = enabled
+        prefs.edit().putBoolean("dynamic_color", enabled).apply()
+    }
+
+    fun setAmoledMode(enabled: Boolean) {
+        _amoledMode.value = enabled
+        prefs.edit().putBoolean("amoled_mode", enabled).apply()
+    }
+
+    fun toggleAmoledMode() {
+        val newValue = !_amoledMode.value
+        _amoledMode.value = newValue
+        prefs.edit().putBoolean("amoled_mode", newValue).apply()
+    }
+
+    fun setThemePreset(preset: com.shadowamitendu.simpleattendance.ui.theme.AppThemePreset) {
+        _themePreset.value = preset
+        _dynamicColor.value = false
         prefs.edit()
-            .putString("selected_course", course)
-            .putString("selected_batch", batch)
-            .putString("selected_section", section)
+            .putString("theme_preset", preset.id)
+            .putBoolean("dynamic_color", false)
             .apply()
-    }
-
-    fun addClassGroup(course: String, batch: String, section: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.insertClassGroup(
-                ClassGroupEntity(
-                    courseName = course.trim(),
-                    batchName = batch.trim(),
-                    sectionName = section.trim()
-                )
-            )
-        }
-    }
-
-    fun deleteClassGroup(course: String, batch: String, section: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.deleteClassGroup(course, batch, section)
-        }
-    }
-
-    fun moveSelectedStudentsToSection(
-        rolls: List<String>,
-        newSection: String,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.updateStudentsSection(rolls, newSection.trim())
-                withContext(Dispatchers.Main) {
-                    onResult(true, "${rolls.size} students moved to $newSection")
-                    if (_clearSelectionAfterAction.value) {
-                        clearSelection()
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "Failed to move students: ${e.message}")
-                }
-            }
-        }
-    }
-
-    fun moveSelectedStudentsToGroup(
-        rolls: List<String>,
-        newCourse: String,
-        newBatch: String,
-        newSection: String,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.updateStudentsGroup(
-                    rolls,
-                    newCourse.trim(),
-                    newBatch.trim(),
-                    newSection.trim()
-                )
-                withContext(Dispatchers.Main) {
-                    onResult(
-                        true,
-                        "${rolls.size} students moved to $newCourse - $newBatch - $newSection"
-                    )
-                    if (_clearSelectionAfterAction.value) {
-                        clearSelection()
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "Failed: ${e.message}")
-                }
-            }
-        }
     }
 
     fun setFilter(filter: AttendanceFilter) {
@@ -369,18 +254,6 @@ class MainViewModel(
         val newValue = !_clearSelectionAfterAction.value
         _clearSelectionAfterAction.value = newValue
         prefs.edit().putBoolean("clear_selection", newValue).apply()
-    }
-
-    fun toggleForceDarkMode() {
-        val newValue = !_forceDarkMode.value
-        _forceDarkMode.value = newValue
-        prefs.edit().putBoolean("force_dark_mode", newValue).apply()
-    }
-
-    fun toggleDynamicColor() {
-        val newValue = !_dynamicColor.value
-        _dynamicColor.value = newValue
-        prefs.edit().putBoolean("dynamic_color", newValue).apply()
     }
 
     fun toggleBiometric() {
@@ -569,6 +442,107 @@ class MainViewModel(
         }
     }
 
+    val availableSections: StateFlow<List<String>> = combine(
+        students,
+        repository.getAllGroupsFlow()
+    ) { studentList, groupList ->
+        val fromStudents = studentList.map { it.section.trim() }
+        val fromGroups = groupList.map { it.sectionName.trim() }
+        (fromStudents + fromGroups)
+            .filter { it.isNotBlank() && !it.equals("General", ignoreCase = true) }
+            .distinct()
+            .sorted()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val sectionStudentCounts: StateFlow<Map<String, Int>> = students
+        .map { list ->
+            list.groupBy { it.section.trim() }
+                .mapValues { it.value.size }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    fun addSection(sectionName: String, onResult: ((Boolean, String) -> Unit)? = null) {
+        val cleanName = sectionName.trim()
+        if (cleanName.isBlank() || cleanName.equals("General", ignoreCase = true)) {
+            onResult?.invoke(false, "Invalid section name")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.addSection(cleanName)
+                withContext(Dispatchers.Main) {
+                    onResult?.invoke(true, "Section \"$cleanName\" created")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onResult?.invoke(false, "Failed to create section: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun renameSection(oldName: String, newName: String, onResult: (Boolean, String) -> Unit) {
+        val cleanOld = oldName.trim()
+        val cleanNew = newName.trim()
+        if (cleanNew.isBlank() || cleanNew.equals(cleanOld, ignoreCase = true)) {
+            onResult(false, "Invalid or unchanged section name")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.renameSection(cleanOld, cleanNew)
+                withContext(Dispatchers.Main) {
+                    onResult(true, "Renamed to \"$cleanNew\"")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Failed to rename: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun deleteSection(sectionName: String, onResult: (Boolean, String) -> Unit) {
+        val clean = sectionName.trim()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.deleteSection(clean)
+                withContext(Dispatchers.Main) {
+                    onResult(true, "Section \"$clean\" removed")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Failed to delete section: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun moveSelectedToSection(sectionName: String, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val rollsToMove = _selectedRolls.value.toList()
+                if (rollsToMove.isNotEmpty()) {
+                    val cleanSection = sectionName.trim().ifEmpty { "General" }
+                    repository.updateStudentsSection(rollsToMove, cleanSection)
+                }
+                withContext(Dispatchers.Main) {
+                    val msg = if (sectionName.trim().equals("General", ignoreCase = true) || sectionName.isBlank()) {
+                        "Cleared section for ${rollsToMove.size} student(s)"
+                    } else {
+                        "Moved ${rollsToMove.size} student(s) to ${sectionName.trim()}"
+                    }
+                    onResult(true, msg)
+                    clearSelection()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "Failed to move section: ${e.message}")
+                }
+            }
+        }
+    }
+
     fun markSelectedAsLeftCollege(
         isLeft: Boolean,
         reason: String? = null,
@@ -604,32 +578,13 @@ class MainViewModel(
         }
     }
 
-    fun setDailyLeftWithRemark(student: StudentEntity, remark: String?) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.updateStudent(
-                student.copy(
-                    status = AttendanceStatus.LEFT,
-                    isPresent = false
-                )
-            )
-            repository.upsertRecord(
-                AttendanceRecordEntity(
-                    studentRoll = student.roll,
-                    dateString = dbDateFormat.format(_selectedDate.value),
-                    status = AttendanceStatus.LEFT,
-                    remark = remark
-                )
-            )
-        }
-    }
-
     fun addStudent(
         roll: String,
         name: String,
         imageUri: String? = null,
         course: String = "General",
         batch: String = "General",
-        section: String = "Section A",
+        section: String = "General",
         phone: String? = null,
         parentPhone: String? = null,
         email: String? = null,
@@ -645,7 +600,7 @@ class MainViewModel(
                     imageUri = imageUri,
                     course = course.trim().ifEmpty { "General" },
                     batch = batch.trim().ifEmpty { "General" },
-                    section = section.trim().ifEmpty { "Section A" },
+                    section = section.trim().ifEmpty { "General" },
                     phone = phone?.trim(),
                     parentPhone = parentPhone?.trim(),
                     email = email?.trim(),
@@ -767,19 +722,7 @@ class MainViewModel(
         }
     }
 
-    fun importCSV(uri: Uri, contentResolver: ContentResolver, onResult: (Boolean, String) -> Unit) {
-        stageCsvImport(uri, contentResolver, onResult)
-    }
-
-    fun stageCsvImport(
-        uri: Uri,
-        contentResolver: ContentResolver,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        stageMultipleCsvImports(listOf(uri), contentResolver, onResult)
-    }
-
-    fun stageMultipleCsvImports(
+    fun importMultipleCsvFiles(
         uris: List<Uri>,
         contentResolver: ContentResolver,
         onResult: (Boolean, String) -> Unit
@@ -787,28 +730,29 @@ class MainViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val allImportedStudents = mutableListOf<StudentEntity>()
+                val existingRolls = repository.getAllStudents().map { it.roll }.toSet()
                 for (uri in uris) {
                     val list = CsvImporter.parseCsv(uri, contentResolver)
                     for (st in list) {
-                        if (allImportedStudents.none { it.roll == st.roll }) {
+                        if (allImportedStudents.none { it.roll == st.roll } && st.roll !in existingRolls) {
                             allImportedStudents.add(st)
                         }
                     }
                 }
 
                 if (allImportedStudents.isNotEmpty()) {
-                    _pendingImportStudents.value = allImportedStudents
+                    repository.insertAll(allImportedStudents)
                     withContext(Dispatchers.Main) {
                         onResult(
                             true,
-                            "Parsed ${allImportedStudents.size} students across ${uris.size} file(s)."
+                            "Successfully imported ${allImportedStudents.size} student(s)."
                         )
                     }
                 } else {
                     withContext(Dispatchers.Main) {
                         onResult(
                             false,
-                            "No valid student data found in selected CSV file(s)"
+                            "No new students found in selected CSV file(s)"
                         )
                     }
                 }
@@ -820,74 +764,16 @@ class MainViewModel(
         }
     }
 
-    fun applyPendingImportWithClass(
-        className: String,
-        sectionName: String,
-        replaceExisting: Boolean = false,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        val pending = _pendingImportStudents.value ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val finalCourse = className.trim().ifEmpty { "General" }
-                val finalSection = sectionName.trim().ifEmpty { "Section A" }
-
-                val updatedStudents = pending.map { student ->
-                    student.copy(
-                        course = finalCourse,
-                        section = finalSection
-                    )
-                }
-
-                if (replaceExisting) {
-                    repository.deleteAll()
-                }
-                repository.insertAll(updatedStudents)
-
-                // Select this classroom
-                _selectedCourse.value = finalCourse
-                _selectedSection.value = finalSection
-                _pendingImportStudents.value = null
-
-                withContext(Dispatchers.Main) {
-                    onResult(
-                        true,
-                        "Successfully imported ${updatedStudents.size} students to $finalCourse • $finalSection"
-                    )
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "Failed to save classroom: ${e.message}")
-                }
-            }
-        }
+    fun importCSV(uri: Uri, contentResolver: ContentResolver, onResult: (Boolean, String) -> Unit) {
+        importMultipleCsvFiles(listOf(uri), contentResolver, onResult)
     }
 
-    fun skipPendingImportClassroom(
-        replaceExisting: Boolean = false,
+    fun stageMultipleCsvImports(
+        uris: List<Uri>,
+        contentResolver: ContentResolver,
         onResult: (Boolean, String) -> Unit
     ) {
-        val pending = _pendingImportStudents.value ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (replaceExisting) {
-                    repository.deleteAll()
-                }
-                repository.insertAll(pending)
-                _pendingImportStudents.value = null
-                withContext(Dispatchers.Main) {
-                    onResult(true, "Imported ${pending.size} students")
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    onResult(false, "Failed: ${e.message}")
-                }
-            }
-        }
-    }
-
-    fun dismissPendingImport() {
-        _pendingImportStudents.value = null
+        importMultipleCsvFiles(uris, contentResolver, onResult)
     }
 
     fun exportCSV(
@@ -973,69 +859,42 @@ class MainViewModel(
                     StudentEntity(
                         roll = "101",
                         name = "Alex Johnson",
-                        course = "BCA",
-                        batch = "1st Year",
-                        section = "Section A",
                         status = AttendanceStatus.PRESENT,
-                        isPresent = true,
-                        parentPhone = "+1234567890"
+                        isPresent = true
                     ),
                     StudentEntity(
                         roll = "102",
                         name = "Sophia Miller",
-                        course = "BCA",
-                        batch = "1st Year",
-                        section = "Section A",
                         status = AttendanceStatus.PRESENT,
-                        isPresent = true,
-                        parentPhone = "+1234567891"
+                        isPresent = true
                     ),
                     StudentEntity(
                         roll = "103",
                         name = "Ethan Davis",
-                        course = "BCA",
-                        batch = "1st Year",
-                        section = "Section A",
                         status = AttendanceStatus.ABSENT,
-                        isPresent = false,
-                        parentPhone = "+1234567892"
+                        isPresent = false
                     ),
                     StudentEntity(
                         roll = "104",
                         name = "Olivia Wilson",
-                        course = "BCA",
-                        batch = "1st Year",
-                        section = "Section A",
                         status = AttendanceStatus.LEFT,
-                        isPresent = false,
-                        parentPhone = "+1234567893"
+                        isPresent = false
                     ),
                     StudentEntity(
                         roll = "105",
                         name = "Liam Brown",
-                        course = "BCA",
-                        batch = "1st Year",
-                        section = "Section B",
                         status = AttendanceStatus.PRESENT,
-                        isPresent = true,
-                        parentPhone = "+1234567894"
+                        isPresent = true
                     ),
                     StudentEntity(
                         roll = "106",
                         name = "Emma Martinez",
-                        course = "BBA",
-                        batch = "1st Year",
-                        section = "Section A",
                         status = AttendanceStatus.PRESENT,
-                        isPresent = true,
-                        parentPhone = "+1234567895"
+                        isPresent = true
                     )
                 )
                 repository.deleteAll()
                 repository.insertAll(demoStudents)
-                addClassGroup("BCA", "1st Year", "Section A")
-                addClassGroup("BCA", "1st Year", "Section B")
-                addClassGroup("BBA", "1st Year", "Section A")
                 addSubject("Computer Networks")
                 addSubject("Data Structures")
                 addSubject("Database Systems")

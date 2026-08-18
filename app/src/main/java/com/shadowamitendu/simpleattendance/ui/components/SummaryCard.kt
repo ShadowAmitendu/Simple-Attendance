@@ -1,7 +1,9 @@
 package com.shadowamitendu.simpleattendance.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -9,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,8 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shadowamitendu.simpleattendance.AttendanceFilter
 import com.shadowamitendu.simpleattendance.ui.theme.LeftContainerDark
 import com.shadowamitendu.simpleattendance.ui.theme.LeftContainerLight
 import com.shadowamitendu.simpleattendance.ui.theme.OnLeftContainerDark
@@ -43,6 +49,7 @@ import com.shadowamitendu.simpleattendance.ui.theme.PresentContainerDark
 import com.shadowamitendu.simpleattendance.ui.theme.PresentContainerLight
 import com.shadowamitendu.simpleattendance.ui.theme.PresentGreen
 import com.shadowamitendu.simpleattendance.ui.theme.PresentGreenDark
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import java.util.Locale
 
 @Composable
@@ -51,6 +58,8 @@ fun SummaryCard(
     presentCount: Int,
     absentCount: Int,
     leftCount: Int,
+    selectedFilter: AttendanceFilter = AttendanceFilter.ALL,
+    onFilterSelected: (AttendanceFilter) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
@@ -58,8 +67,8 @@ fun SummaryCard(
     val animatedProgress by animateFloatAsState(
         targetValue = rate,
         animationSpec = spring(
-            stiffness = Spring.StiffnessHigh,
-            dampingRatio = Spring.DampingRatioNoBouncy
+            stiffness = Spring.StiffnessMedium,
+            dampingRatio = Spring.DampingRatioMediumBouncy
         ),
         label = "AttendanceRateProgress"
     )
@@ -85,26 +94,58 @@ fun SummaryCard(
                 StatItem(
                     label = "Total",
                     value = totalCount,
+                    isSelected = selectedFilter == AttendanceFilter.ALL,
+                    onClick = {
+                        onFilterSelected(AttendanceFilter.ALL)
+                    },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    activeBorderColor = MaterialTheme.colorScheme.primary
                 )
                 StatItem(
                     label = "Present",
                     value = presentCount,
+                    isSelected = selectedFilter == AttendanceFilter.PRESENT_TODAY,
+                    onClick = {
+                        if (selectedFilter == AttendanceFilter.PRESENT_TODAY) {
+                            onFilterSelected(AttendanceFilter.ALL)
+                        } else {
+                            onFilterSelected(AttendanceFilter.PRESENT_TODAY)
+                        }
+                    },
                     containerColor = if (isDark) PresentContainerDark else PresentContainerLight,
-                    contentColor = if (isDark) OnPresentContainerDark else OnPresentContainerLight
+                    contentColor = if (isDark) OnPresentContainerDark else OnPresentContainerLight,
+                    activeBorderColor = if (isDark) PresentGreenDark else PresentGreen
                 )
                 StatItem(
                     label = "Absent",
                     value = absentCount,
+                    isSelected = selectedFilter == AttendanceFilter.ABSENT_TODAY,
+                    onClick = {
+                        if (selectedFilter == AttendanceFilter.ABSENT_TODAY) {
+                            onFilterSelected(AttendanceFilter.ALL)
+                        } else {
+                            onFilterSelected(AttendanceFilter.ABSENT_TODAY)
+                        }
+                    },
                     containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    activeBorderColor = MaterialTheme.colorScheme.error
                 )
                 StatItem(
                     label = "Left",
                     value = leftCount,
+                    isSelected = selectedFilter == AttendanceFilter.LEFT_EARLY,
+                    onClick = {
+                        if (selectedFilter == AttendanceFilter.LEFT_EARLY) {
+                            onFilterSelected(AttendanceFilter.ALL)
+                        } else {
+                            onFilterSelected(AttendanceFilter.LEFT_EARLY)
+                        }
+                    },
                     containerColor = if (isDark) LeftContainerDark else LeftContainerLight,
-                    contentColor = if (isDark) OnLeftContainerDark else OnLeftContainerLight
+                    contentColor = if (isDark) OnLeftContainerDark else OnLeftContainerLight,
+                    activeBorderColor = if (isDark) OnLeftContainerDark else OnLeftContainerLight
                 )
             }
 
@@ -150,13 +191,41 @@ fun SummaryCard(
 private fun RowScope.StatItem(
     label: String,
     value: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
     containerColor: Color,
-    contentColor: Color
+    contentColor: Color,
+    activeBorderColor: Color
 ) {
+    val haptic = LocalHapticFeedback.current
+    val borderWidth by animateDpAsState(
+        targetValue = if (isSelected) 2.dp else 0.dp,
+        animationSpec = spring(
+            stiffness = Spring.StiffnessMedium,
+            dampingRatio = Spring.DampingRatioMediumBouncy
+        ),
+        label = "stat_border_width_$label"
+    )
+    val animatedBorderColor by animateColorAsState(
+        targetValue = if (isSelected) activeBorderColor else Color.Transparent,
+        animationSpec = spring(
+            stiffness = Spring.StiffnessMedium,
+            dampingRatio = Spring.DampingRatioMediumBouncy
+        ),
+        label = "stat_border_color_$label"
+    )
+
     Surface(
-        modifier = Modifier.weight(1f),
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        modifier = Modifier
+            .weight(1f)
+            .expressiveBounce(pressedScale = 0.94f),
         shape = RoundedCornerShape(14.dp),
-        color = containerColor
+        color = containerColor,
+        border = if (borderWidth > 0.dp) BorderStroke(borderWidth, animatedBorderColor) else null
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -165,8 +234,8 @@ private fun RowScope.StatItem(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor.copy(alpha = 0.85f),
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = contentColor.copy(alpha = if (isSelected) 1f else 0.85f),
                 maxLines = 1
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -178,26 +247,18 @@ private fun RowScope.StatItem(
                             animationSpec = androidx.compose.animation.core.tween(120)
                         ) togetherWith
                                 slideOutVertically(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        120
-                                    )
+                                    animationSpec = androidx.compose.animation.core.tween(120)
                                 ) { height -> -height } + fadeOut(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                120
-                            )
+                            animationSpec = androidx.compose.animation.core.tween(120)
                         )
                     } else {
                         slideInVertically(animationSpec = androidx.compose.animation.core.tween(120)) { height -> -height } + fadeIn(
                             animationSpec = androidx.compose.animation.core.tween(120)
                         ) togetherWith
                                 slideOutVertically(
-                                    animationSpec = androidx.compose.animation.core.tween(
-                                        120
-                                    )
+                                    animationSpec = androidx.compose.animation.core.tween(120)
                                 ) { height -> height } + fadeOut(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                120
-                            )
+                            animationSpec = androidx.compose.animation.core.tween(120)
                         )
                     }
                 },

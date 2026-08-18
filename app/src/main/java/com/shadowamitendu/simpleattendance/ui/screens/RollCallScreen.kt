@@ -1,6 +1,7 @@
 package com.shadowamitendu.simpleattendance.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -70,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -82,7 +84,8 @@ import com.shadowamitendu.simpleattendance.MainViewModel
 import com.shadowamitendu.simpleattendance.data.AttendanceStatus
 import com.shadowamitendu.simpleattendance.data.StudentEntity
 import com.shadowamitendu.simpleattendance.ui.components.DoodleBackground
-import com.shadowamitendu.simpleattendance.ui.theme.PresentGreen
+import com.shadowamitendu.simpleattendance.ui.theme.LocalAttendanceColors
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import com.shadowamitendu.simpleattendance.util.ShareUtils
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -96,6 +99,7 @@ fun RollCallScreen(
     onExportCsvClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val attendanceColors = LocalAttendanceColors.current
     val allStudents by viewModel.filteredStudents.collectAsState()
     val students = remember(allStudents) { allStudents.filter { !it.isLeftCollege } }
     val selectedDate by viewModel.selectedDate.collectAsState()
@@ -105,6 +109,7 @@ fun RollCallScreen(
 
     var currentIndex by remember { mutableIntStateOf(0) }
     var isCompleted by remember { mutableStateOf(false) }
+    var isForward by remember { mutableStateOf(true) }
     var lastMarkedInfo by remember { mutableStateOf<Triple<String, String, AttendanceStatus>?>(null) }
 
     val dateFormat = remember { SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()) }
@@ -113,6 +118,14 @@ fun RollCallScreen(
     val currentStudent =
         if (students.isNotEmpty() && currentIndex in students.indices) students[currentIndex] else null
     val progress = if (totalStudents > 0) (currentIndex + 1).toFloat() / totalStudents else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = 380f
+        ),
+        label = "RollCallProgress"
+    )
 
     DoodleBackground {
         Scaffold(
@@ -123,9 +136,8 @@ fun RollCallScreen(
                     title = {
                         Column {
                             Text(
-                                text = if (isCompleted) "Roll Call Summary" else "Roll Call Mode",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                text = if (isCompleted) "Roll Call Summary" else "Roll Call",
+                                style = MaterialTheme.typography.titleMedium
                             )
                             Text(
                                 text = dateFormat.format(selectedDate),
@@ -137,6 +149,37 @@ fun RollCallScreen(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.Default.Close, contentDescription = "Close Roll Call")
+                        }
+                    },
+                    actions = {
+                        if (!isCompleted) {
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    isCompleted = true
+                                },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .height(36.dp)
+                                    .expressiveBounce()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Done",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Done",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -187,14 +230,14 @@ fun RollCallScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFFDCFCE7),
+                                        color = attendanceColors.presentContainer,
                                         modifier = Modifier.size(64.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Celebration,
                                                 contentDescription = null,
-                                                tint = Color(0xFF15803D),
+                                                tint = attendanceColors.onPresentContainer,
                                                 modifier = Modifier.size(36.dp)
                                             )
                                         }
@@ -233,22 +276,22 @@ fun RollCallScreen(
                                 SummaryStatPill(
                                     label = "Present",
                                     value = presentCount.toString(),
-                                    containerColor = Color(0xFFDCFCE7),
-                                    contentColor = Color(0xFF15803D),
+                                    containerColor = attendanceColors.presentContainer,
+                                    contentColor = attendanceColors.onPresentContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                                 SummaryStatPill(
                                     label = "Absent",
                                     value = absentCount.toString(),
-                                    containerColor = Color(0xFFFFDAD6),
-                                    contentColor = Color(0xFF93000A),
+                                    containerColor = attendanceColors.absentContainer,
+                                    contentColor = attendanceColors.onAbsentContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                                 SummaryStatPill(
                                     label = "Left",
                                     value = leftCount.toString(),
-                                    containerColor = Color(0xFFFEF3C7),
-                                    contentColor = Color(0xFFB45309),
+                                    containerColor = attendanceColors.leftContainer,
+                                    contentColor = attendanceColors.onLeftContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -281,13 +324,13 @@ fun RollCallScreen(
                                             ),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF15803D)
+                                            color = attendanceColors.present
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
                                     LinearProgressIndicator(
                                         progress = { if (totalStudents > 0) rate / 100f else 0f },
-                                        color = PresentGreen,
+                                        color = attendanceColors.present,
                                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -449,22 +492,30 @@ fun RollCallScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                Text(
-                                    text = "${(progress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "${(progress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { animatedProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
+                                    .height(10.dp)
+                                    .clip(CircleShape),
                                 color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                strokeCap = StrokeCap.Round
                             )
                         }
 
@@ -477,15 +528,19 @@ fun RollCallScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             AnimatedContent(
-                                targetState = currentStudent,
+                                targetState = Pair(currentStudent, isForward),
                                 transitionSpec = {
-                                    (slideInHorizontally(tween(160)) { it / 2 } + fadeIn(tween(160))) togetherWith
-                                            (slideOutHorizontally(tween(140)) { -it / 2 } + fadeOut(
-                                                tween(140)
-                                            ))
+                                    val forward = targetState.second
+                                    if (forward) {
+                                        (slideInHorizontally(tween(160)) { it / 2 } + fadeIn(tween(160))) togetherWith
+                                                (slideOutHorizontally(tween(140)) { -it / 2 } + fadeOut(tween(140)))
+                                    } else {
+                                        (slideInHorizontally(tween(160)) { -it / 2 } + fadeIn(tween(160))) togetherWith
+                                                (slideOutHorizontally(tween(140)) { it / 2 } + fadeOut(tween(140)))
+                                    }
                                 },
                                 label = "StudentCardFlip"
-                            ) { student ->
+                            ) { (student, _) ->
                                 if (student != null) {
                                     ElevatedCard(
                                         shape = RoundedCornerShape(28.dp),
@@ -507,7 +562,7 @@ fun RollCallScreen(
                                                     .clip(CircleShape)
                                                     .border(
                                                         3.dp,
-                                                        if (student.status == AttendanceStatus.PRESENT) PresentGreen else MaterialTheme.colorScheme.outlineVariant,
+                                                        if (student.status == AttendanceStatus.PRESENT) attendanceColors.present else MaterialTheme.colorScheme.outlineVariant,
                                                         CircleShape
                                                     )
                                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -562,23 +617,23 @@ fun RollCallScreen(
                                             // Prominent Status Pill
                                             val (statusText, statusBg, statusFg, statusIcon) = when (student.status) {
                                                 AttendanceStatus.PRESENT -> Quadruple(
-                                                    "MARKED: PRESENT",
-                                                    Color(0xFFDCFCE7),
-                                                    Color(0xFF15803D),
+                                                    "Present",
+                                                    attendanceColors.presentContainer,
+                                                    attendanceColors.onPresentContainer,
                                                     Icons.Default.CheckCircle
                                                 )
 
                                                 AttendanceStatus.ABSENT -> Quadruple(
-                                                    "MARKED: ABSENT",
-                                                    Color(0xFFFFDAD6),
-                                                    Color(0xFF93000A),
+                                                    "Absent",
+                                                    attendanceColors.absentContainer,
+                                                    attendanceColors.onAbsentContainer,
                                                     Icons.Default.Cancel
                                                 )
 
                                                 AttendanceStatus.LEFT -> Quadruple(
-                                                    "MARKED: LEFT EARLY",
-                                                    Color(0xFFFEF3C7),
-                                                    Color(0xFFB45309),
+                                                    "Left Early",
+                                                    attendanceColors.leftContainer,
+                                                    attendanceColors.onLeftContainer,
                                                     Icons.AutoMirrored.Filled.ExitToApp
                                                 )
                                             }
@@ -626,12 +681,16 @@ fun RollCallScreen(
                             // Navigation row (Prev / Skip / Finish)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 TextButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (currentIndex > 0) currentIndex--
+                                        if (currentIndex > 0) {
+                                            isForward = false
+                                            currentIndex--
+                                        }
                                     },
                                     enabled = currentIndex > 0
                                 ) {
@@ -645,6 +704,7 @@ fun RollCallScreen(
 
                                 TextButton(
                                     onClick = {
+                                        isForward = true
                                         if (currentIndex < totalStudents - 1) {
                                             currentIndex++
                                         } else {
@@ -675,6 +735,7 @@ fun RollCallScreen(
                                             lastMarkedInfo =
                                                 Triple(it.roll, it.name, AttendanceStatus.ABSENT)
                                         }
+                                        isForward = true
                                         if (currentIndex < totalStudents - 1) {
                                             currentIndex++
                                         } else {
@@ -689,6 +750,7 @@ fun RollCallScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(62.dp)
+                                        .expressiveBounce(pressedScale = 0.90f)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Default.Close, contentDescription = "Absent")
@@ -705,6 +767,7 @@ fun RollCallScreen(
                                             lastMarkedInfo =
                                                 Triple(it.roll, it.name, AttendanceStatus.LEFT)
                                         }
+                                        isForward = true
                                         if (currentIndex < totalStudents - 1) {
                                             currentIndex++
                                         } else {
@@ -712,13 +775,14 @@ fun RollCallScreen(
                                         }
                                     },
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color(0xFFFEF3C7),
-                                        contentColor = Color(0xFFB45309)
+                                        containerColor = attendanceColors.leftContainer,
+                                        contentColor = attendanceColors.onLeftContainer
                                     ),
                                     shape = RoundedCornerShape(18.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(62.dp)
+                                        .expressiveBounce(pressedScale = 0.90f)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(
@@ -742,6 +806,7 @@ fun RollCallScreen(
                                             lastMarkedInfo =
                                                 Triple(it.roll, it.name, AttendanceStatus.PRESENT)
                                         }
+                                        isForward = true
                                         if (currentIndex < totalStudents - 1) {
                                             currentIndex++
                                         } else {
@@ -749,13 +814,14 @@ fun RollCallScreen(
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = PresentGreen,
-                                        contentColor = Color.White
+                                        containerColor = attendanceColors.present,
+                                        contentColor = attendanceColors.onPresent
                                     ),
                                     shape = RoundedCornerShape(18.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(62.dp)
+                                        .expressiveBounce(pressedScale = 0.90f)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Default.Check, contentDescription = "Present")
@@ -811,6 +877,7 @@ private fun QuickReviewStudentCard(
     status: AttendanceStatus,
     onToggle: () -> Unit
 ) {
+    val attendanceColors = LocalAttendanceColors.current
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -824,18 +891,14 @@ private fun QuickReviewStudentCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = if (status == AttendanceStatus.ABSENT) Color(0xFFFFDAD6) else Color(
-                    0xFFFEF3C7
-                ),
+                color = if (status == AttendanceStatus.ABSENT) attendanceColors.absentContainer else attendanceColors.leftContainer,
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (status == AttendanceStatus.ABSENT) Icons.Default.Close else Icons.AutoMirrored.Filled.ExitToApp,
                         contentDescription = null,
-                        tint = if (status == AttendanceStatus.ABSENT) Color(0xFF93000A) else Color(
-                            0xFFB45309
-                        ),
+                        tint = if (status == AttendanceStatus.ABSENT) attendanceColors.onAbsentContainer else attendanceColors.onLeftContainer,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -861,7 +924,7 @@ private fun QuickReviewStudentCard(
                 onClick = onToggle,
                 shape = CircleShape
             ) {
-                Text("Mark Present", fontWeight = FontWeight.Bold, color = PresentGreen)
+                Text("Mark Present", fontWeight = FontWeight.Bold, color = attendanceColors.present)
             }
         }
     }

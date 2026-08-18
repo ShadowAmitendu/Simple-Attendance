@@ -48,6 +48,12 @@ interface StudentDao {
     @Query("UPDATE students SET section = :newSection WHERE roll IN (:rolls)")
     suspend fun updateStudentsSection(rolls: List<String>, newSection: String)
 
+    @Query("UPDATE students SET section = :newSection WHERE section = :oldSection")
+    suspend fun renameSection(oldSection: String, newSection: String)
+
+    @Query("UPDATE students SET section = 'General' WHERE section = :section")
+    suspend fun deleteSection(section: String)
+
     @Query("UPDATE students SET course = :newCourse, batch = :newBatch, section = :newSection WHERE roll IN (:rolls)")
     suspend fun updateStudentsGroup(
         rolls: List<String>,

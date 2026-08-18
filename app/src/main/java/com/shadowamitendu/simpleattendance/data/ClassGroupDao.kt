@@ -30,6 +30,12 @@ interface ClassGroupDao {
     @Query("DELETE FROM class_groups WHERE courseName = :course AND batchName = :batch AND sectionName = :section")
     suspend fun deleteGroup(course: String, batch: String, section: String)
 
+    @Query("UPDATE class_groups SET sectionName = :newSection WHERE sectionName = :oldSection")
+    suspend fun renameSectionInGroups(oldSection: String, newSection: String)
+
+    @Query("DELETE FROM class_groups WHERE sectionName = :section")
+    suspend fun deleteSectionFromGroups(section: String)
+
     @Query("DELETE FROM class_groups")
     suspend fun deleteAll()
 }

@@ -32,10 +32,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -55,7 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,6 +69,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 
 data class TutorialStep(
     val title: String,
@@ -73,55 +77,84 @@ data class TutorialStep(
     val icon: ImageVector,
     val spotlightFractionX: Float,
     val spotlightFractionY: Float,
-    val spotlightRadiusDp: Float,
+    val spotlightWidthDp: Float,
+    val spotlightHeightDp: Float,
+    val spotlightCornerRadiusDp: Float,
     val cardAlignment: Alignment
 )
 
 private val tutorialSteps = listOf(
+    // Step 1: Search & Date
     TutorialStep(
-        title = "Search & Change Date",
+        title = "Search & Date Selector",
         description = "Live search students by name or roll number. Tap the date pill on the right to view past records or take attendance for any day.",
         icon = Icons.Default.DateRange,
-        spotlightFractionX = 0.5f,
-        spotlightFractionY = 0.08f,
-        spotlightRadiusDp = 70f,
-        cardAlignment = Alignment.Center
-    ),
-    TutorialStep(
-        title = "Defaulters & Filter Chips",
-        description = "Filter by All, Present, or Absent. Tap the Defaulters (<75%) chip to instantly flag students with low attendance rates.",
-        icon = Icons.Default.FilterList,
-        spotlightFractionX = 0.45f,
-        spotlightFractionY = 0.16f,
-        spotlightRadiusDp = 65f,
-        cardAlignment = Alignment.Center
-    ),
-    TutorialStep(
-        title = "Student Actions & Gestures",
-        description = "• Tap card for detailed profile & history log\n• Tap status button to toggle Present/Absent\n• Swipe Right to toggle status\n• Swipe Left for quick options\n• Long-press & drag down to multi-select!",
-        icon = Icons.Default.TouchApp,
-        spotlightFractionX = 0.5f,
-        spotlightFractionY = 0.42f,
-        spotlightRadiusDp = 80f,
+        spotlightFractionX = 0.42f,
+        spotlightFractionY = 0.081f,
+        spotlightWidthDp = 300f,
+        spotlightHeightDp = 59f,
+        spotlightCornerRadiusDp = 29f,
         cardAlignment = Alignment.BottomCenter
     ),
+    // Step 2: PDF Export Button
     TutorialStep(
-        title = "Rapid Roll Call Mode",
-        description = "Tap the floating + button to launch Roll Call Mode for distraction-free rapid attendance taking with doodle wallpaper & haptic buttons!",
+        title = "Export PDF Reports",
+        description = "Tap the PDF button anytime to export and share beautifully formatted attendance sheets, tables, and subject reports.",
+        icon = Icons.Default.PictureAsPdf,
+        spotlightFractionX = 0.895f,
+        spotlightFractionY = 0.081f,
+        spotlightWidthDp = 59f,
+        spotlightHeightDp = 59f,
+        spotlightCornerRadiusDp = 29f,
+        cardAlignment = Alignment.BottomCenter
+    ),
+    // Step 3: Attendance Summary & Filters
+    TutorialStep(
+        title = "Summary & Filter Cards",
+        description = "Live breakdown of Total, Present, Absent, and Left counts with attendance rate. Tap any card to instantly filter students by that status!",
+        icon = Icons.Default.Assessment,
+        spotlightFractionX = 0.50f,
+        spotlightFractionY = 0.201f,
+        spotlightWidthDp = 360f,
+        spotlightHeightDp = 124f,
+        spotlightCornerRadiusDp = 22f,
+        cardAlignment = Alignment.BottomCenter
+    ),
+    // Step 4: Hold to Select & Glide
+    TutorialStep(
+        title = "Hold to Select & Glide",
+        description = "• Long-press & glide across students to fluidly multi-select\n• Tap status buttons to mark Present, Absent, or Left Early\n• Swipe Right to toggle status\n• Swipe Left for quick actions\n• Tap card for complete student history",
+        icon = Icons.Default.TouchApp,
+        spotlightFractionX = 0.50f,
+        spotlightFractionY = 0.395f,
+        spotlightWidthDp = 360f,
+        spotlightHeightDp = 156f,
+        spotlightCornerRadiusDp = 22f,
+        cardAlignment = Alignment.BottomCenter
+    ),
+    // Step 5: Roll Call
+    TutorialStep(
+        title = "Roll Call",
+        description = "Tap the Roll Call button at the bottom right for rapid, distraction-free attendance with tactile gestures and animated progress!",
         icon = Icons.Default.PlayArrow,
-        spotlightFractionX = 0.86f,
-        spotlightFractionY = 0.88f,
-        spotlightRadiusDp = 65f,
+        spotlightFractionX = 0.774f,
+        spotlightFractionY = 0.819f,
+        spotlightWidthDp = 134f,
+        spotlightHeightDp = 62f,
+        spotlightCornerRadiusDp = 22f,
         cardAlignment = Alignment.TopCenter
     ),
+    // Step 6: Navigation Drawer & Tools
     TutorialStep(
-        title = "Sidebar, Export & Backup",
-        description = "Tap the hamburger menu to open the drawer: export CSV / PDF reports, share WhatsApp summaries, and create secure full JSON database backups.",
+        title = "Navigation Drawer & Tools",
+        description = "Tap the menu icon on the top left or swipe from the left edge to open the drawer for reports, sections, settings, and backup tools.",
         icon = Icons.Default.Menu,
-        spotlightFractionX = 0.12f,
-        spotlightFractionY = 0.08f,
-        spotlightRadiusDp = 50f,
-        cardAlignment = Alignment.Center
+        spotlightFractionX = 0.110f,
+        spotlightFractionY = 0.081f,
+        spotlightWidthDp = 52f,
+        spotlightHeightDp = 52f,
+        spotlightCornerRadiusDp = 26f,
+        cardAlignment = Alignment.BottomCenter
     )
 )
 
@@ -140,8 +173,8 @@ fun OnboardingOverlay(
     // Pulsing spotlight animation
     val infiniteTransition = rememberInfiniteTransition(label = "SpotlightPulse")
     val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.25f,
+        initialValue = 0.95f,
+        targetValue = 1.20f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -149,7 +182,7 @@ fun OnboardingOverlay(
         label = "PulseScale"
     )
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
+        initialValue = 0.65f,
         targetValue = 0.15f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
@@ -175,37 +208,43 @@ fun OnboardingOverlay(
                 .fillMaxSize()
                 .graphicsLayer(alpha = 0.99f) // Required for BlendMode.Clear
         ) {
-            val spotCenter = Offset(
-                x = size.width * currentStep.spotlightFractionX,
-                y = size.height * currentStep.spotlightFractionY
+            val spotWidthPx = currentStep.spotlightWidthDp.dp.toPx()
+            val spotHeightPx = currentStep.spotlightHeightDp.dp.toPx()
+            val cornerRadiusPx = currentStep.spotlightCornerRadiusDp.dp.toPx()
+            val topLeft = Offset(
+                x = size.width * currentStep.spotlightFractionX - spotWidthPx / 2f,
+                y = size.height * currentStep.spotlightFractionY - spotHeightPx / 2f
             )
-            val spotRadiusPx = currentStep.spotlightRadiusDp.dp.toPx()
 
-            // Dark semi-transparent overlay
-            drawRect(color = Color.Black.copy(alpha = 0.78f))
+            // Dark greyed-out overlay
+            drawRect(color = Color.Black.copy(alpha = 0.65f))
 
-            // Spotlight transparent cutout
-            drawCircle(
+            // Spotlight transparent cutout (keeps the highlighted component completely visible)
+            drawRoundRect(
                 color = Color.Transparent,
-                radius = spotRadiusPx,
-                center = spotCenter,
+                topLeft = topLeft,
+                size = Size(spotWidthPx, spotHeightPx),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
                 blendMode = BlendMode.Clear
             )
 
-            // Animated pulsing target ring
-            drawCircle(
+            // Animated pulsing glowing ring
+            val pulseExpandPx = 4.dp.toPx() * (pulseScale - 1f) * 2.5f
+            drawRoundRect(
                 color = primaryColor.copy(alpha = pulseAlpha),
-                radius = spotRadiusPx * pulseScale,
-                center = spotCenter,
-                style = Stroke(width = 3.5.dp.toPx())
+                topLeft = Offset(topLeft.x - pulseExpandPx, topLeft.y - pulseExpandPx),
+                size = Size(spotWidthPx + pulseExpandPx * 2f, spotHeightPx + pulseExpandPx * 2f),
+                cornerRadius = CornerRadius(cornerRadiusPx + pulseExpandPx, cornerRadiusPx + pulseExpandPx),
+                style = Stroke(width = 3.dp.toPx())
             )
 
-            // Solid inner border ring
-            drawCircle(
+            // Crisp highlighted accent ring around the component
+            drawRoundRect(
                 color = primaryColor,
-                radius = spotRadiusPx + 2.dp.toPx(),
-                center = spotCenter,
-                style = Stroke(width = 2.dp.toPx())
+                topLeft = topLeft,
+                size = Size(spotWidthPx, spotHeightPx),
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                style = Stroke(width = 2.5.dp.toPx())
             )
         }
 
@@ -213,7 +252,12 @@ fun OnboardingOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 36.dp),
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = if (currentStep.cardAlignment == Alignment.TopCenter) 76.dp else 24.dp,
+                    bottom = if (currentStep.cardAlignment == Alignment.BottomCenter) 36.dp else 24.dp
+                ),
             contentAlignment = currentStep.cardAlignment
         ) {
             AnimatedContent(
@@ -324,7 +368,8 @@ fun OnboardingOverlay(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onDismiss()
-                                }
+                                },
+                                modifier = Modifier.expressiveBounce()
                             ) {
                                 Text("Skip Tour")
                             }
@@ -336,7 +381,8 @@ fun OnboardingOverlay(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             stepIndex--
                                         },
-                                        shape = CircleShape
+                                        shape = CircleShape,
+                                        modifier = Modifier.expressiveBounce()
                                     ) {
                                         Icon(
                                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -358,7 +404,8 @@ fun OnboardingOverlay(
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary
-                                    )
+                                    ),
+                                    modifier = Modifier.expressiveBounce()
                                 ) {
                                     Text(if (stepIndex == tutorialSteps.size - 1) "Got It!" else "Next")
                                     Spacer(modifier = Modifier.width(4.dp))

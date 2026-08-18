@@ -167,4 +167,24 @@ class StudentRepository(
     suspend fun deleteClassGroup(course: String, batch: String, section: String) {
         classGroupDao.deleteGroup(course, batch, section)
     }
+
+    suspend fun renameSection(oldSection: String, newSection: String) {
+        studentDao.renameSection(oldSection, newSection)
+        classGroupDao.renameSectionInGroups(oldSection, newSection)
+    }
+
+    suspend fun deleteSection(section: String) {
+        studentDao.deleteSection(section)
+        classGroupDao.deleteSectionFromGroups(section)
+    }
+
+    suspend fun addSection(section: String) {
+        classGroupDao.insertGroup(
+            ClassGroupEntity(
+                courseName = "General",
+                batchName = "General",
+                sectionName = section.trim()
+            )
+        )
+    }
 }

@@ -1,6 +1,7 @@
 package com.shadowamitendu.simpleattendance.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -24,10 +25,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DoodleBackground(
     modifier: Modifier = Modifier,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.07f),
+    backgroundColor: Color = MaterialTheme.colorScheme.background,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f),
     content: @Composable () -> Unit
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundColor)
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stepX = 85.dp.toPx()
             val stepY = 85.dp.toPx()

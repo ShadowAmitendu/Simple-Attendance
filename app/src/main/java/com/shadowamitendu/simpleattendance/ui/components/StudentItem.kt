@@ -60,6 +60,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -77,6 +78,7 @@ import coil3.compose.AsyncImage
 import com.shadowamitendu.simpleattendance.data.AttendanceStatus
 import com.shadowamitendu.simpleattendance.data.StudentEntity
 import com.shadowamitendu.simpleattendance.ui.theme.PresentGreen
+import com.shadowamitendu.simpleattendance.ui.theme.expressiveBounce
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -179,7 +181,7 @@ fun SwipeToRevealStudentItem(
                 when {
                     state.requireOffset() > 0 -> MaterialTheme.colorScheme.primaryContainer
                     state.requireOffset() < 0 -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+                    else -> MaterialTheme.colorScheme.surfaceContainer
                 }
             )
     ) {
@@ -241,7 +243,11 @@ fun SwipeToRevealStudentItem(
         Box(
             modifier = Modifier
                 .offset { IntOffset(state.requireOffset().roundToInt(), 0) }
-                .anchoredDraggable(state, Orientation.Horizontal, enabled = !isSelectionMode)
+                .anchoredDraggable(
+                    state = state,
+                    orientation = Orientation.Horizontal,
+                    enabled = !isSelectionMode && !student.isLeftCollege
+                )
         ) {
             StudentItemContent(
                 student = student,
@@ -278,7 +284,9 @@ fun ActionIconButtonSmall(
         onClick = onClick,
         shape = CircleShape,
         color = containerColor,
-        modifier = Modifier.size(44.dp)
+        modifier = Modifier
+            .size(44.dp)
+            .expressiveBounce(pressedScale = 0.88f)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -308,29 +316,42 @@ fun StudentItemContent(
     showProfilePictures: Boolean = true
 ) {
     val animatedCardColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "StudentCardColor"
     )
     val animatedElevation by animateDpAsState(
-        targetValue = if (isSelected) 4.dp else 1.dp,
+        targetValue = if (isSelected) 4.dp else 1.5.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "StudentCardElevation"
     )
+
+    val isCardInteractive = isSelectionMode || !student.isLeftCollege
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
+            .expressiveBounce(pressedScale = if (isCardInteractive) 0.985f else 1.0f)
+            .clickable(
+                enabled = isCardInteractive,
                 onClick = {
                     if (isSelectionMode) onToggleSelection() else onItemClick()
-                },
-                onLongClick = onToggleSelection
+                }
             ),
         shape = shape,
-        color = animatedCardColor,
-        tonalElevation = animatedElevation
+        color = if (student.isLeftCollege && !isSelected) MaterialTheme.colorScheme.surfaceContainerLowest else animatedCardColor,
+        tonalElevation = if (student.isLeftCollege && !isSelected) 0.dp else animatedElevation,
+        shadowElevation = if (isSelected) 2.dp else 0.5.dp,
+        border = if (isSelected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+        }
     ) {
         ListItem(
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent
+            ),
             headlineContent = {
                 HighlightedText(
                     text = student.name.uppercase(),
@@ -339,13 +360,15 @@ fun StudentItemContent(
                     highlightStyle = SpanStyle(
                         background = MaterialTheme.colorScheme.primaryContainer,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    ),
+                    modifier = Modifier.alpha(if (student.isLeftCollege) 0.65f else 1.0f)
                 )
             },
             supportingContent = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.alpha(if (student.isLeftCollege) 0.75f else 1.0f)
                 ) {
                     HighlightedText(
                         text = "Roll: ${student.roll}",
@@ -356,24 +379,10 @@ fun StudentItemContent(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     )
-                    if (student.isLeftCollege) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                text = "Left College",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
                 }
             },
             leadingContent = {
-                if (showProfilePictures || isSelected) {
+                if (showProfilePictures || isSelected || student.isLeftCollege) {
                     Box(
                         modifier = Modifier
                             .size(46.dp)
@@ -385,6 +394,7 @@ fun StudentItemContent(
                                     else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                 }
                             )
+                            .expressiveBounce(pressedScale = 0.92f)
                             .clickable(!isSelectionMode) { onEditPhoto() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -419,6 +429,7 @@ fun StudentItemContent(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+
                         }
                     }
                 }
@@ -447,17 +458,13 @@ fun StudentItemContent(
                         targetState = student.status,
                         transitionSpec = {
                             (scaleIn(
-                                initialScale = 0.88f,
-                                animationSpec = androidx.compose.animation.core.tween(120)
-                            ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(120))) togetherWith
+                                initialScale = 0.8f,
+                                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)
+                            ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(150))) togetherWith
                                     (scaleOut(
-                                        targetScale = 0.88f,
-                                        animationSpec = androidx.compose.animation.core.tween(120)
-                                    ) + fadeOut(
-                                        animationSpec = androidx.compose.animation.core.tween(
-                                            120
-                                        )
-                                    ))
+                                        targetScale = 0.8f,
+                                        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)
+                                    ) + fadeOut(animationSpec = androidx.compose.animation.core.tween(100)))
                         },
                         label = "StudentStatusButtonMorph"
                     ) { status ->
@@ -471,7 +478,9 @@ fun StudentItemContent(
                                     ),
                                     shape = CircleShape,
                                     contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .expressiveBounce(pressedScale = 0.90f)
                                 ) {
                                     Icon(
                                         Icons.Default.Check,
@@ -490,7 +499,9 @@ fun StudentItemContent(
                                 OutlinedButton(
                                     onClick = onToggleAttendance,
                                     contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier.height(34.dp),
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .expressiveBounce(pressedScale = 0.90f),
                                     shape = CircleShape,
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(
@@ -520,7 +531,9 @@ fun StudentItemContent(
                                     ),
                                     shape = CircleShape,
                                     contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .expressiveBounce(pressedScale = 0.90f)
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.ExitToApp,
@@ -537,10 +550,7 @@ fun StudentItemContent(
                         }
                     }
                 }
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = Color.Transparent
-            )
+            }
         )
     }
 }
@@ -552,10 +562,11 @@ fun HighlightedText(
     text: String,
     query: String,
     style: TextStyle,
-    highlightStyle: SpanStyle
+    highlightStyle: SpanStyle,
+    modifier: Modifier = Modifier
 ) {
     if (query.isBlank() || !text.contains(query, ignoreCase = true)) {
-        Text(text = text, style = style)
+        Text(text = text, style = style, modifier = modifier)
         return
     }
     val annotatedString = buildAnnotatedString {
@@ -575,5 +586,5 @@ fun HighlightedText(
             start = index + query.length
         }
     }
-    Text(text = annotatedString, style = style)
+    Text(text = annotatedString, style = style, modifier = modifier)
 }
